@@ -335,19 +335,19 @@ try {
 
   browser = await chromium.launch();
   // The fork defaults to the Everyday interface; these checks cover the upstream UI.
-  const useDefaultInterface = (target) => target.addInitScript(() => {
+  const pinDefaultInterface = (target) => target.addInitScript(() => {
     try { localStorage.setItem("pi-web:interface", "default"); } catch {}
   });
   const createContext = browser.newContext.bind(browser);
   browser.newContext = async (...args) => {
     const created = await createContext(...args);
-    await useDefaultInterface(created);
+    await pinDefaultInterface(created);
     return created;
   };
   const createPage = browser.newPage.bind(browser);
   browser.newPage = async (...args) => {
     const created = await createPage(...args);
-    await useDefaultInterface(created.context());
+    await pinDefaultInterface(created.context());
     return created;
   };
   for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
