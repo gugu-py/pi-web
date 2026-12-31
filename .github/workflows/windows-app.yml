@@ -87,7 +87,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Security
-          $dir = Join-Path $env:RUNNER_TEMP "安装测试\Pi Web"
+          # Windows PowerShell may read the runner's UTF-8 script as ANSI.
+          $folder = -join [char[]](0x5b89, 0x88c5, 0x6d4b, 0x8bd5)
+          $dir = Join-Path $env:RUNNER_TEMP "$folder\Pi Web"
           $exe = Join-Path $dir "Pi Web.exe"
           $setup = (Resolve-Path packaging/windows/out/Pi-Web-windows-x64.exe).Path
           # Only the test feed needs Python. The installer and the app inherit
@@ -222,7 +224,9 @@ jobs:
           # 3. Phone access. The switch of 2. is still on, but its password goes:
           # with a new first one, it must stay off.
           Remove-Item (Join-Path $env:LOCALAPPDATA "Pi Web\remote-access-password")
-          $remote = [System.Reflection.Assembly]::LoadFile($exe).GetType("PiWeb.RemoteAccess")
+          # LoadFile holds the installed executable open until PowerShell exits,
+          # so the uninstaller in this same step would never be able to delete it.
+          $remote = [System.Reflection.Assembly]::Load([IO.File]::ReadAllBytes($exe)).GetType("PiWeb.RemoteAccess")
           $null = $remote.GetMethod("SetFirstPassword").Invoke($null, @($password))
           Set-ItemProperty -Path "HKCU:\Software\Pi Web" -Name PhoneAccess -Value 1 -Type DWord
           # An earlier build's key file, with less in it: phone access starts with it.
