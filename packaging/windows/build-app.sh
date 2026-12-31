@@ -138,7 +138,6 @@ rm -f "$zip"
 if command -v 7z >/dev/null; then (cd "$stage" && 7z a -tzip -bso0 -bsp0 "$zip" "Pi Web")
 elif command -v zip >/dev/null; then (cd "$stage" && zip -qr "$zip" "Pi Web")
 else (cd "$stage" && powershell.exe -NoProfile -Command "Compress-Archive -Path 'Pi Web' -DestinationPath '$(cygpath -w "$zip")'"); fi
-rm -rf "$work"
 echo "    zip $(du -sh "$zip" | cut -f1)"
 echo "    $zip"
 # What installed apps read to find this one.
@@ -148,3 +147,5 @@ iscc="${ISCC:-$(command -v ISCC.exe || echo '/c/Program Files (x86)/Inno Setup 6
 (cd "$here" && MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DArch=$arch" "/DAppVersion=$version" installer.iss)
 mv -f "$out/installers/Pi-Web-windows-$arch.exe" "$out/"
 node "$here/../update-feed.mjs" "$out/Pi-Web-windows-$arch.exe" "$version" gugu-py/pi-web
+# Both the portable zip and Inno Setup read the same stage.
+rm -rf "$work"
