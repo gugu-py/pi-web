@@ -8,6 +8,8 @@ npm run dev   # port 30141
 
 Typecheck: `node_modules/.bin/tsc --noEmit` · Lint: `npm run lint` · Tests: `npm test`
 
+- **Tests**: unit tests run on Node 22.19+ (CI uses 22.19.0). E2E also needs the matching Playwright Chromium: `npx playwright install chromium`.
+
 - **Dev server**: one `next dev` per checkout. Port 30141 may already serve Pi Web from another checkout: `lsof -nP -iTCP:30141 -sTCP:LISTEN` gives its pid, `lsof -a -p <pid> -d cwd` its folder. Reuse it only if the folder is yours; otherwise run `node_modules/.bin/next dev -H 127.0.0.1 -p <port>`.
 - **Builds**: `npm run build` replaces the production build in `.next/` (not `.next/dev`). Never run it in a checkout whose `npm start` server is running.
 - **`Module ... factory is not available`** in one tab is a stale HMR graph: reload the tab. If a fresh page and a direct request fail too, stop that dev process, move `.next/dev` away and start it again.

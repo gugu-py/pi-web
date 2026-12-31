@@ -40,7 +40,7 @@ test("Windows updates download the installer from this fork, not the portable zi
 // nothing shows it before the release is out.
 test("each app asks for the file its workflow attaches to a release", () => {
   const asks = {
-    macos: ["packaging/macos/launcher/updater.swift", 'https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-macos-\\(appArch).json"'],
+    macos: ["packaging/macos/launcher/updater.swift", 'https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-macos-\\(appArch).json"'],
     windows: ["packaging/windows/launcher/Support.cs", 'TrayApp.ReleasesUrl + "/latest/download/Pi-Web-windows-" + Arch + ".json"'],
   };
   for (const [os, [source, url]] of Object.entries(asks)) {
@@ -48,6 +48,9 @@ test("each app asks for the file its workflow attaches to a release", () => {
     const workflow = read(`.github/workflows/${os}-app.yml`);
     for (const arch of ["arm64", "x64"]) assert.ok(workflow.includes(`packaging/${os}/out/Pi-Web-${os}-${arch}.json`), `${os} ${arch}`);
     assert.match(workflow, new RegExp(`gh release upload .* Pi-Web-${os}-\\*\\.json `));
-    if (os === "macos") assert.match(read(`packaging/${os}/build-app.sh`), /update-feed\.mjs" "\$zip" "\$version"/);
+    if (os === "macos") {
+      assert.match(read(`packaging/${os}/build-app.sh`), /update-feed\.mjs" "\$zip" "\$version" gugu-py\/pi-web/);
+      assert.match(read(`packaging/${os}/launcher/main.swift`), /releasesURL = URL\(string: "https:\/\/github\.com\/gugu-py\/pi-web\/releases"\)/);
+    }
   }
 });

@@ -13,7 +13,7 @@ import AppKit
 
 let appName = "Pi Web"
 let defaultPort = "30141"
-let releasesURL = URL(string: "https://github.com/agegr/pi-web/releases")!
+let releasesURL = URL(string: "https://github.com/gugu-py/pi-web/releases")!
 
 /// Text in the user's macOS language, from the bundle's <lang>.lproj/Localizable.strings
 /// (the languages of Pi Web's own interface). The app name is never translated.

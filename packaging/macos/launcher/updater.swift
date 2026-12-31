@@ -30,7 +30,7 @@ struct AvailableUpdate: Decodable {
 final class Updater {
     /// Set PI_WEB_UPDATE_URL to try an update against a local copy of the feed.
     private let feed = URL(string: ProcessInfo.processInfo.environment["PI_WEB_UPDATE_URL"]
-        ?? "https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-macos-\(appArch).json")!
+        ?? "https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-macos-\(appArch).json")!
     private var timer: Timer?
     private(set) var available: AvailableUpdate?
     var onAvailable: ((AvailableUpdate) -> Void)?

@@ -192,4 +192,4 @@ rm -rf "$work"
 echo "    app $(du -sh "$app" | cut -f1), zip $(du -sh "$zip" | cut -f1)"
 echo "    $zip"
 # What installed apps read to find this one.
-node "$here/../update-feed.mjs" "$zip" "$version"
+node "$here/../update-feed.mjs" "$zip" "$version" gugu-py/pi-web

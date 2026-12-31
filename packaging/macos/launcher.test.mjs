@@ -126,7 +126,7 @@ test("the Mac app's update check", { skip }, async (t) => {
   // What the build writes, with the zip served from here.
   const zip = join(dir, "Pi-Web-macos-arm64.zip");
   writeFileSync(zip, "not an app");
-  execFileSync(process.execPath, [fileURLToPath(new URL("../update-feed.mjs", import.meta.url)), zip, "1.2.3"]);
+  execFileSync(process.execPath, [fileURLToPath(new URL("../update-feed.mjs", import.meta.url)), zip, "1.2.3", "gugu-py/pi-web"]);
   const written = JSON.parse(readFileSync(join(dir, "Pi-Web-macos-arm64.json"), "utf8"));
   const feed = JSON.stringify({ ...written, url: `${origin}/app.zip` });
 

@@ -8,6 +8,17 @@ This repo publishes five artifacts for each release:
 - Windows app: `.github/workflows/windows-app.yml` builds `Pi-Web-windows-{x64,arm64}.exe` and portable zips. Each Windows `.json` feed must describe the **EXE**, not the zip. Check that the x64 install, upgrade, startup and uninstall test passed before publishing.
 - GitHub Release: `agegr/pi-web`
 
+## Fork releases (`gugu-py/pi-web`)
+
+The checklist above describes upstream `agegr/pi-web`. On the `gugu-py/pi-web` fork:
+
+- **Repository and image:** use `--repo gugu-py/pi-web` for every `gh` command. The container image is `ghcr.io/gugu-py/pi-web` (`publish.yml` uses `github.repository`), tagged `<version>`, `<major>.<minor>` and `latest`.
+- **No npm publish:** the `npm` job is skipped. The tarball `pi-web-<version>.tgz` and its `.tgz.sha256` are distributed from the GitHub Release only. Skip Trusted Publishing setup and `npm view` checks; preflight checks `git ls-remote --tags origin v<version>` only.
+- **Finish old drafts first:** before bumping, run `gh release list --repo gugu-py/pi-web` and check any draft with `gh release view v<version> --repo gugu-py/pi-web --json isDraft,assets`. An earlier tag may still be a draft waiting for notes or a failed workflow rerun. Finish or intentionally skip it before releasing the next version.
+- **Release notes:** follow the fork format used by earlier `v0.27.x` releases: `## Pi Web v<version> · Everyday`, Chinese bullets, then Windows/macOS/Linux sections linking to `github.com/gugu-py/pi-web/releases/download/v<version>/...`, branch tarball install commands for npm/pnpm, and the tarball SHA-256. Do not paste the upstream bilingual notes or `npm install -g @agegr/pi-web@latest`.
+- **Expected workflow differences:** `site-pages.yml` fails on the fork because GitHub Pages is not configured; that failure is expected and does not block the release. A macOS App run cancelled with `The job was not acquired by Runner of type hosted` needs `gh run rerun <run-id> --failed`. A container push error (`blob unknown to registry`) is retried with `gh run rerun <run-id> --failed` as well.
+- **Publish and verify:** wait until the draft has the tarball, `.tgz.sha256`, both Windows `.exe`/`.zip`/`.json` and both macOS `.zip`/`.json`, then run `gh release edit v<version> --repo gugu-py/pi-web --draft=false --notes-file "$NOTES"`. Verify the fork download links return `302`, every update feed says `<version>` and points at `gugu-py/pi-web`, and the `ghcr.io/gugu-py/pi-web` tags `<version>`, `<major>.<minor>` and `latest` return `200`.
+
 Use this checklist from a clean `main` checkout.
 
 ## 0. One-time Setup: npm Trusted Publishing
