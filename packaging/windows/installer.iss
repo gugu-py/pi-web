@@ -16,7 +16,9 @@ ArchitecturesAllowed=x64compatible
 AppMutex=Local\io.github.agegr.pi-web
 SetupIconFile=launcher\pi-web.ico
 UninstallDisplayIcon={app}\Pi Web.exe
-OutputDir=out
+; Inno excludes its output directory from wildcard source enumeration.
+; Keep it separate from out\work-<arch>\stage.
+OutputDir=out\installers
 OutputBaseFilename=Pi-Web-windows-{#Arch}
 Compression=lzma2/fast
 SolidCompression=yes

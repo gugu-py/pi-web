@@ -146,4 +146,5 @@ echo "==> Windows installer"
 iscc="${ISCC:-$(command -v ISCC.exe || echo '/c/Program Files (x86)/Inno Setup 6/ISCC.exe')}"
 [[ -f "$iscc" ]] || { echo "Inno Setup 6.3+ required; set ISCC to ISCC.exe" >&2; exit 1; }
 (cd "$here" && MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DArch=$arch" "/DAppVersion=$version" installer.iss)
+mv -f "$out/installers/Pi-Web-windows-$arch.exe" "$out/"
 node "$here/../update-feed.mjs" "$out/Pi-Web-windows-$arch.exe" "$version" gugu-py/pi-web
