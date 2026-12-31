@@ -73,7 +73,17 @@ function windowsFolderPickerScript(): string {
     "if ($env:PI_WEB_FOLDER_PICKER_TITLE) { $dialog.Description = $env:PI_WEB_FOLDER_PICKER_TITLE }",
     "$start = $env:PI_WEB_FOLDER_PICKER_START",
     "if ($start -and (Test-Path -LiteralPath $start -PathType Container)) { $dialog.SelectedPath = $start }",
-    "if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {",
+    // Hidden PowerShell has no foreground window. Give the picker a topmost
+    // owner so Windows doesn't leave it behind the browser.
+    "$owner = New-Object System.Windows.Forms.Form",
+    "$owner.ShowInTaskbar = $false",
+    "$owner.Opacity = 0",
+    "$owner.TopMost = $true",
+    "try {",
+    "  $owner.Show()",
+    "  $result = $dialog.ShowDialog($owner)",
+    "} finally { $owner.Dispose() }",
+    "if ($result -eq [System.Windows.Forms.DialogResult]::OK) {",
     "  $bytes = [System.Text.Encoding]::UTF8.GetBytes($dialog.SelectedPath)",
     "  $out = [Console]::OpenStandardOutput()",
     "  $out.Write($bytes, 0, $bytes.Length)",

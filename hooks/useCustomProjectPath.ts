@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/errors";
 import type { NewSessionTarget } from "@/lib/new-session-context";
 
@@ -63,9 +63,12 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
   // and the control focus returns to when the composer does not move.
   const folderPickRef = useRef<((target: NewSessionTarget) => void) | null>(null);
   const folderReturnFocusRef = useRef<HTMLElement | null>(null);
-  // One OS folder dialog at a time: clicking New project again while it is
-  // open asks nothing new.
-  const systemFolderPendingRef = useRef(false);
+  const systemFolderRef = useRef<AbortController | null>(null);
+  const dismissSystemFolder = useCallback(() => {
+    systemFolderRef.current?.abort();
+    systemFolderRef.current = null;
+  }, []);
+  useEffect(() => dismissSystemFolder, [dismissSystemFolder]);
 
   // `purpose`: who asked, the folder picker's opener by default ("Use default directory" names its own).
   const commit = useCallback(async (candidate?: string, { remember = true, purpose = open }: { remember?: boolean; purpose?: false | CustomPathPurpose } = {}): Promise<boolean> => {
@@ -124,20 +127,22 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
 
   /** The files' "Custom path…" / "Open another project…". */
   const openForFiles = useCallback(() => {
+    dismissSystemFolder();
     setOpen("files");
     setError(null);
-  }, []);
+  }, [dismissSystemFolder]);
 
   /**
    * The composer bar's "Open another project…": the validated folder goes to
    * `onPicked`; focus goes back to `returnFocusTo` when the composer does not move.
    */
   const openForNewSession = useCallback((onPicked: (target: NewSessionTarget) => void, returnFocusTo: HTMLElement | null) => {
+    dismissSystemFolder();
     folderPickRef.current = onPicked;
     folderReturnFocusRef.current = returnFocusTo;
     setError(null);
     setOpen("new-session");
-  }, []);
+  }, [dismissSystemFolder]);
 
   /**
    * Everyday's New project: the OS folder dialog on this machine, with the
@@ -149,19 +154,28 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
     returnFocusTo: HTMLElement | null,
     title?: string,
   ) => {
-    if (systemFolderPendingRef.current) return;
-    systemFolderPendingRef.current = true;
+    if (validating) return;
+    // A dialog on another desktop or a stalled launcher may never answer.
+    // A second press explicitly switches to the in-page picker.
+    if (systemFolderRef.current) {
+      openForNewSession(onPicked, returnFocusTo);
+      return;
+    }
+    const controller = new AbortController();
+    systemFolderRef.current = controller;
     folderPickRef.current = onPicked;
     folderReturnFocusRef.current = returnFocusTo;
     setError(null);
     try {
       const res = await fetch("/api/everyday/folder-picker", {
+        signal: controller.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ initialPath: value, title: title ?? "" }),
       });
       if (res.ok) {
         const data = await res.json().catch(() => ({})) as { path?: string; cancelled?: boolean };
+        if (controller.signal.aborted) return;
         if (data.cancelled) {
           folderPickRef.current = null;
           folderReturnFocusRef.current = null;
@@ -169,6 +183,7 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
           return;
         }
         if (data.path) {
+          systemFolderRef.current = null;
           const committed = await commit(data.path, { purpose: "new-session" });
           // A folder that vanished or failed validation: show the web picker
           // with the validation error instead of dropping it.
@@ -176,15 +191,13 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
           return;
         }
       }
-      // No OS dialog here: keep the existing directory picker.
-      setOpen("new-session");
     } catch {
-      // Same fallback when the route cannot be reached.
-      setOpen("new-session");
+      // An unreachable route falls back just like an unavailable dialog.
     } finally {
-      systemFolderPendingRef.current = false;
+      if (systemFolderRef.current === controller) systemFolderRef.current = null;
     }
-  }, [commit, focusAfterCommit, value]);
+    if (!controller.signal.aborted) setOpen("new-session");
+  }, [commit, focusAfterCommit, openForNewSession, validating, value]);
 
   /**
    * A folder the server creates (today's ~/pi-cwd folder, the starter project),
@@ -215,15 +228,17 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
   const openDefaultDirectoryForNewSession = useCallback((onPicked: (target: NewSessionTarget) => void) => {
     folderPickRef.current = onPicked;
     folderReturnFocusRef.current = null;
+    dismissSystemFolder();
     void openCreatedDirectoryRef.current("/api/default-cwd", "new-session");
-  }, []);
+  }, [dismissSystemFolder]);
 
   /** The no-project page's "Starter project": the validated folder goes to `onPicked`. */
   const openStarterProjectForNewSession = useCallback((onPicked: (target: NewSessionTarget) => void) => {
     folderPickRef.current = onPicked;
     folderReturnFocusRef.current = null;
+    dismissSystemFolder();
     void openCreatedDirectoryRef.current("/api/starter-project", "new-session");
-  }, []);
+  }, [dismissSystemFolder]);
 
   /** The picker's Cancel. */
   const cancel = useCallback(() => {

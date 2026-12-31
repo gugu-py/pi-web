@@ -16,7 +16,7 @@ globalThis.fetch = async (url, init = {}) => {
   requests.push({ url, method: init.method ?? "GET", body: init.body === undefined ? undefined : JSON.parse(init.body) });
   const answer = answers.shift();
   if (!answer) throw new Error(`no answer scripted for ${url}`);
-  return answer();
+  return answer(init);
 };
 
 const json = (status, body) => () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -61,6 +61,28 @@ function render() {
 }
 
 const element = (name, connected = true) => ({ name, isConnected: connected });
+
+test("a second New project press switches to the web picker and ignores a late native selection", async () => {
+  const { hook } = render();
+  const pending = Promise.withResolvers();
+  let signal;
+  answers.push((init) => {
+    signal = init.signal;
+    return pending.promise;
+  });
+  const picks = [];
+  const first = hook.result.openSystemFolderForNewSession(() => picks.push("stale"), null);
+  await hook.result.openSystemFolderForNewSession(({ cwd }) => picks.push(cwd), null);
+  hook.flush();
+  assert.equal(signal.aborted, true);
+  assert.equal(hook.result.open, "new-session");
+  pending.resolve(json(200, { path: "/stale" })());
+  await first;
+  assert.equal(requests.length, 1);
+  answers.push(validated("/chosen"));
+  await hook.result.commit("/chosen");
+  assert.deepEqual(picks, ["/chosen"]);
+});
 
 test("a folder picked for the files tab is validated, remembered and becomes the sidebar's cwd with its project", async () => {
   storage.set(LAST_CUSTOM_CWD, "/work/earlier");
