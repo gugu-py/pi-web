@@ -63,11 +63,14 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
   // and the control focus returns to when the composer does not move.
   const folderPickRef = useRef<((target: NewSessionTarget) => void) | null>(null);
   const folderReturnFocusRef = useRef<HTMLElement | null>(null);
+  // One OS folder dialog at a time: clicking New project again while it is
+  // open asks nothing new.
+  const systemFolderPendingRef = useRef(false);
 
   // `purpose`: who asked, the folder picker's opener by default ("Use default directory" names its own).
-  const commit = useCallback(async (candidate?: string, { remember = true, purpose = open }: { remember?: boolean; purpose?: false | CustomPathPurpose } = {}) => {
+  const commit = useCallback(async (candidate?: string, { remember = true, purpose = open }: { remember?: boolean; purpose?: false | CustomPathPurpose } = {}): Promise<boolean> => {
     const path = (candidate ?? value).trim();
-    if (!path || validating) return;
+    if (!path || validating) return false;
 
     setValidating(true);
     setError(null);
@@ -85,7 +88,7 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
       };
       if (!res.ok || data.error || !data.cwd || !data.projectRoot || !data.projectKey) {
         setError(data.error ?? `HTTP ${res.status}`);
-        return;
+        return false;
       }
       if (remember) {
         saveLastCustomCwd(data.cwd);
@@ -102,7 +105,7 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
         pick?.({ cwd: data.cwd, projectKey: data.projectKey, projectRoot: data.projectRoot });
         // Not moved (the folder in use): the bar's control takes focus back.
         focusAfterCommit(() => (opener?.isConnected ? opener : null));
-        return;
+        return true;
       }
       setValidatedProject({
         cwd: data.cwd,
@@ -110,8 +113,10 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
         key: data.projectKey,
       });
       onSelectCwd(data.cwd);
+      return true;
     } catch (e) {
       setError(errorMessage(e));
+      return false;
     } finally {
       setValidating(false);
     }
@@ -133,6 +138,53 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
     setError(null);
     setOpen("new-session");
   }, []);
+
+  /**
+   * Everyday's New project: the OS folder dialog on this machine, with the
+   * web picker as its fallback (remote browser, SSH-launched server, a
+   * platform without the dialog, or a launch error).
+   */
+  const openSystemFolderForNewSession = useCallback(async (
+    onPicked: (target: NewSessionTarget) => void,
+    returnFocusTo: HTMLElement | null,
+    title?: string,
+  ) => {
+    if (systemFolderPendingRef.current) return;
+    systemFolderPendingRef.current = true;
+    folderPickRef.current = onPicked;
+    folderReturnFocusRef.current = returnFocusTo;
+    setError(null);
+    try {
+      const res = await fetch("/api/everyday/folder-picker", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initialPath: value, title: title ?? "" }),
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({})) as { path?: string; cancelled?: boolean };
+        if (data.cancelled) {
+          folderPickRef.current = null;
+          folderReturnFocusRef.current = null;
+          focusAfterCommit(() => (returnFocusTo?.isConnected ? returnFocusTo : null));
+          return;
+        }
+        if (data.path) {
+          const committed = await commit(data.path, { purpose: "new-session" });
+          // A folder that vanished or failed validation: show the web picker
+          // with the validation error instead of dropping it.
+          if (!committed) setOpen("new-session");
+          return;
+        }
+      }
+      // No OS dialog here: keep the existing directory picker.
+      setOpen("new-session");
+    } catch {
+      // Same fallback when the route cannot be reached.
+      setOpen("new-session");
+    } finally {
+      systemFolderPendingRef.current = false;
+    }
+  }, [commit, focusAfterCommit, value]);
 
   /**
    * A folder the server creates (today's ~/pi-cwd folder, the starter project),
@@ -203,6 +255,7 @@ export function useCustomProjectPath({ onSelectCwd, focusAfterCommit }: CustomPr
     commit,
     openForFiles,
     openForNewSession,
+    openSystemFolderForNewSession,
     openDefaultDirectory,
     openDefaultDirectoryForNewSession,
     openStarterProjectForNewSession,

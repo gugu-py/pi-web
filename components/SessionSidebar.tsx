@@ -736,6 +736,7 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
     commit: commitCustomPath,
     openForFiles: handleCustomPathClick,
     openForNewSession: openFolderForNewSession,
+    openSystemFolderForNewSession,
     openDefaultDirectory,
     openDefaultDirectoryForNewSession,
     openStarterProjectForNewSession,
@@ -1326,8 +1327,13 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
   // as the composer's "Open another project…" does. Cancel changes nothing.
   const newSessionCwdGone = newSessionCwdIsGone(selectedCwd, removedCwd, selectedProject?.root);
   const askFolderForNewSession = useCallback((opener: HTMLElement | null) => {
-    openFolderForNewSession((target) => startNewSessionInRef.current(target), opener);
-  }, [openFolderForNewSession]);
+    const onPicked = (target: NewSessionTarget) => startNewSessionInRef.current(target);
+    if (everyday) {
+      void openSystemFolderForNewSession(onPicked, opener, t("directoryPicker.selectDirectory"));
+    } else {
+      openFolderForNewSession(onPicked, opener);
+    }
+  }, [everyday, openFolderForNewSession, openSystemFolderForNewSession, t]);
 
   // Header "+": a new session in the sidebar's current cwd (worktree).
   // Ctrl+Alt+N calls it with no opener: focus goes back where it was.
