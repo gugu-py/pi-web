@@ -17,11 +17,10 @@
   min-height: max(42px, var(--row-height));
   margin: 12px 10px 8px;
   padding: 6px 10px;
-  border: 1px solid var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
   border-radius: 10px;
-  background: var(--accent);
-  color: var(--accent-contrast);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 25%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-panel));
+  color: var(--text-muted);
   font: 600 14px/1.35 var(--font-ui);
   cursor: pointer;
 }
@@ -105,6 +104,28 @@
   background: var(--accent);
 }
 
+/* While the mouse is over the chat, the sidebar steps back: same layout, no
+   color. AppShell sets data-chat-pointer on the shell from pointerenter/leave
+   on the chat column, so no React state or per-move handler is involved.
+   Leaving the chat drops the attribute and restores at once; only the fade-in
+   is animated. Sidebar interactions keep it prominent. */
+@media (min-width: 641px) and (hover: hover) and (pointer: fine) {
+  [data-interface="everyday"][data-chat-pointer] .sidebar-container:not(.sidebar-resizing):not(:has(:focus-visible, input:focus, textarea:focus, [data-sidebar-interacting], .session-tree.is-group-dragging)) {
+    filter: grayscale(1);
+    opacity: 0.78;
+  }
+}
+
+@media (min-width: 641px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-interface="everyday"][data-chat-pointer] .sidebar-container:not(.sidebar-resizing):not(:has(:focus-visible, input:focus, textarea:focus, [data-sidebar-interacting], .session-tree.is-group-dragging)) {
+    animation: everyday-sidebar-recede 160ms ease-out;
+  }
+}
+
+@keyframes everyday-sidebar-recede {
+  from { filter: grayscale(0); opacity: 1; }
+}
+
 [data-interface="everyday"] .is-files-collapsed .sidebar-files-keys { display: none; }
 [data-interface="everyday"] .sidebar-files-section-label {
   text-transform: none;
@@ -121,9 +142,9 @@
 }
 
 .everyday-new-project:is(:hover, :active) {
-  background-color: var(--accent-hover);
-  border-color: var(--accent-hover);
-  color: var(--accent-contrast);
+  background-color: color-mix(in srgb, var(--accent) 16%, var(--bg-panel));
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+  color: var(--text);
 }
 
 .everyday-new-project:focus-visible {

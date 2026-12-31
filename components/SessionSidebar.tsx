@@ -2770,6 +2770,7 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
     <div
       ref={setSidebarRoot}
       className={`session-sidebar${stacked ? " is-files-below" : ""}${stacked && filesCollapsed ? " is-files-collapsed" : ""}${stacked && filesFold.moving ? " is-files-folding" : ""}${toast ? " has-toast" : ""}`}
+      data-sidebar-interacting={everyday && (menu !== null || renamingRootId !== null || renamingProjectKey !== null || confirmDeleteRootId !== null || customPathOpen) ? "" : undefined}
       style={{ "--sidebar-files-height": `${filesSizer.width}px` } as CSSProperties}
       onFocus={(event) => { sidebarFocusRef.current = event.target; }}
       onBlur={(event) => { if (event.relatedTarget === null && !document.hasFocus()) return; if (!event.currentTarget.contains(event.relatedTarget)) sidebarFocusRef.current = null; }}

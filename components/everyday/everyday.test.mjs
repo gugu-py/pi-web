@@ -57,6 +57,12 @@ test("each project keeps its own new-session control and inherits the active the
   }
   const css = readFileSync(new URL("../../app/everyday.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /#[\da-f]{3,8}\b|\[data-theme=|--(?:accent|bg|text):/i);
+  // New project is a quiet tint, not a filled accent button; the same 10% tint
+  // Everyday's selected row uses stays AA for muted text in every theme.
+  assert.match(css, /\.everyday-new-project \{[^}]*background: color-mix\(in srgb, var\(--accent\) 10%, var\(--bg-panel\)\);/);
+  const hover = /\.everyday-new-project:is\(:hover, :active\) \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  assert.match(hover, /background-color: color-mix\(in srgb, var\(--accent\) 16%, var\(--bg-panel\)\);/);
+  assert.match(hover, /color: var\(--text\);/);
 });
 
 test("the only choices map directly to the upstream Read and Full coding tools", () => {
@@ -97,4 +103,27 @@ test("the advanced trigger identifies the active panel for keyboard focus return
   for (const active of [null, "session"]) {
     assert.doesNotMatch(render(AdvancedMenu, { ...props, active }), /data-top-panel-button/);
   }
+});
+
+test("the Everyday sidebar recedes while the mouse is over the chat", () => {
+  const css = readFileSync(new URL("../../app/everyday.css", import.meta.url), "utf8");
+  const shell = readFileSync(new URL("../AppShell.tsx", import.meta.url), "utf8");
+  const sidebar = readFileSync(new URL("../SessionSidebar.tsx", import.meta.url), "utf8");
+  // Scoped to Everyday and to a fine pointer on a desktop; the default interface is untouched.
+  assert.match(css, /\[data-interface="everyday"\]\[data-chat-pointer\] \.sidebar-container/);
+  assert.match(css, /\(min-width: 641px\) and \(hover: hover\) and \(pointer: fine\)/);
+  assert.match(css, /:not\(\.sidebar-resizing\):not\(:has\([^)]*focus-visible[^)]*data-sidebar-interacting/);
+  // Leaving the chat restores at once: only entering animates, and not under reduced motion.
+  assert.match(css, /\(prefers-reduced-motion: no-preference\)\s*\{\s*\[data-interface="everyday"\]\[data-chat-pointer\]/);
+  assert.match(css, /@keyframes everyday-sidebar-recede \{\s*from \{ filter: grayscale\(0\); opacity: 1; \}\s*\}/);
+  // The pointer state is an attribute on the shell, set for a mouse only and never React state.
+  assert.match(shell, /pointerType !== "mouse"/);
+  assert.match(shell, /setAttribute\("data-chat-pointer", ""\)/);
+  assert.match(shell, /removeAttribute\("data-chat-pointer"\)/);
+  // Menus, rename, confirmation and the folder picker keep the sidebar prominent.
+  assert.match(sidebar, /data-sidebar-interacting=.*menu !== null.*renamingRootId/);
+  const sidebarCss = readFileSync(new URL("../../app/sidebar.css", import.meta.url), "utf8");
+  const globalsCss = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+  assert.doesNotMatch(sidebarCss, /data-chat-pointer/);
+  assert.doesNotMatch(globalsCss, /data-chat-pointer/);
 });

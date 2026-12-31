@@ -1,7 +1,7 @@
 "use client";
 
 import type { MessageKey } from "@/lib/i18n/types";
-import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -160,6 +160,20 @@ export function AppShell() {
   // Everyday has one advanced menu at all widths instead of a second More overlay.
   const isNarrowMobile = useIsNarrowMobile() && !everyday;
   useViewportHeight();
+  const appShellRef = useRef<HTMLDivElement>(null);
+  // Everyday's sidebar recedes while the mouse is over the chat (app/everyday.css).
+  // The pointer handlers write the attribute directly: no render per enter or leave.
+  useEffect(() => {
+    if (!everyday) appShellRef.current?.removeAttribute("data-chat-pointer");
+  }, [everyday]);
+  const handleChatPointerEnter = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!everyday || event.pointerType !== "mouse") return;
+    appShellRef.current?.setAttribute("data-chat-pointer", "");
+  }, [everyday]);
+  const handleChatPointerLeave = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse") return;
+    appShellRef.current?.removeAttribute("data-chat-pointer");
+  }, []);
 
   // Once the user has granted notification permission, register a Web Push
   // subscription so the server can notify backgrounded PWAs (notably iOS,
@@ -2838,7 +2852,7 @@ export function AppShell() {
   return (
     <OpenSessionContext.Provider value={openSessionInPage}>
     <EverydayContext.Provider value={everyday}>
-    <div data-interface={everyday ? "everyday" : undefined} style={{
+    <div ref={appShellRef} data-interface={everyday ? "everyday" : undefined} style={{
       display: "flex",
       width: "100%",
       height: "var(--app-viewport-height, 100dvh)",
@@ -3309,7 +3323,13 @@ export function AppShell() {
         </div>
 
         {/* Chat content */}
-        <div {...sessionSwipe} style={{ flex: 1, overflow: "hidden", position: "relative" }}>
+        <div
+          {...sessionSwipe}
+          onPointerEnter={everyday ? handleChatPointerEnter : undefined}
+          onPointerLeave={everyday ? handleChatPointerLeave : undefined}
+          onPointerCancel={everyday ? handleChatPointerLeave : undefined}
+          style={{ flex: 1, overflow: "hidden", position: "relative" }}
+        >
           {showChat ? (
             <ChatWindow
               key={sessionKey}
