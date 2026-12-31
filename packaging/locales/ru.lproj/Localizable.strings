@@ -50,7 +50,7 @@
 "remote.tooShort" = "Пароль должен содержать не менее %@ символов.";
 "remote.mismatch" = "Пароли не совпадают.";
 "update.downloadMenu" = "Скачать Pi Web %@…";
-"update.downloadDetail" = "Скачайте новую версию, завершите Pi Web и распакуйте zip-архив поверх папки Pi Web.";
+"update.downloadDetail" = "После загрузки закройте Pi Web и запустите установщик. Для обновления выберите прежнюю папку Pi Web.";
 "update.download" = "Скачать";
 "phone.menu" = "Доступ с телефона отовсюду (бета)";
 "phone.setup" = "Подключить телефон…";

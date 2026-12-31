@@ -37,12 +37,14 @@ import { SESSION_DRAG_MIME, sessionDragData } from "@/lib/session-drag";
 import { formatRelativeTime, formatShortRelativeTime } from "@/lib/i18n/format";
 import { useGroupDrag, type GroupDragHandlers } from "@/hooks/useGroupDrag";
 import { useI18n } from "@/hooks/useI18n";
+import { useEveryday } from "@/hooks/useEveryday";
 import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import type { SidebarMenuAnchor } from "./SidebarMenu";
 import {
   ArchiveIcon,
   BranchIcon,
   ChevronIcon,
+  FolderIcon,
   FolderPlusIcon,
   MoreIcon,
   PinIcon,
@@ -198,6 +200,15 @@ function isImeKey(event: ReactKeyboardEvent): boolean {
 function anchorOf(button: HTMLElement): SidebarMenuAnchor {
   const rect = button.getBoundingClientRect();
   return { kind: "rect", rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }, align: "end" };
+}
+
+function ProjectFolder() {
+  if (!useEveryday()) return null;
+  return (
+    <span className="everyday-folder">
+      <FolderIcon size={19} />
+    </span>
+  );
 }
 
 export function SessionTree(props: SessionTreeProps): ReactNode {
@@ -519,6 +530,7 @@ export function SessionTree(props: SessionTreeProps): ReactNode {
         <div ref={ghostRef} className="session-tree-row session-tree-group session-tree-drag-ghost" aria-hidden="true">
           <span className="session-tree-group-toggle">
             <ChevronIcon size={12} strokeWidth={3} className={`session-tree-chevron${ghostRow.expanded ? " is-open" : ""}`} />
+            <ProjectFolder />
             <span className="session-tree-group-name">{ghostProject.name}</span>
             {ghostProject.pinned && <PinIcon size={10} className="session-tree-group-pin" />}
           </span>
@@ -1024,6 +1036,7 @@ const GroupRowView = memo(function GroupRowView({
             column of its own, so the name starts where the session titles
             below it do and every header's chevron lines up. */}
         <ChevronIcon size={12} strokeWidth={3} className={`session-tree-chevron${expanded ? " is-open" : ""}`} />
+        <ProjectFolder />
         <span className="session-tree-group-name">{project.name}</span>
         {project.pinned && <PinIcon size={10} className="session-tree-group-pin" label={t("sidebar.pinnedProject")} />}
         {!expanded && <ActivitySummary running={row.running} awaiting={row.awaiting} unread={row.unread} t={t} />}
@@ -1240,6 +1253,7 @@ const ArchiveGroupRowView = memo(function ArchiveGroupRowView({
         onClick={(event) => handlers.current.onToggleArchiveGroup?.(project.key, event.altKey)}
       >
         <ChevronIcon size={12} strokeWidth={3} className={`session-tree-chevron${expanded ? " is-open" : ""}`} />
+        <ProjectFolder />
         <span className="session-tree-group-name">{project.name}</span>
         <span className="session-tree-archive-group-count">· {row.count}</span>
       </button>

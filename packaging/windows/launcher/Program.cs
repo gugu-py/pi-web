@@ -5,7 +5,7 @@
 //     └─ payload\node\node.exe pi-web.js    the npm package's launcher, unchanged
 //          └─ next-server                   in node's own kill-on-close job (libuv)
 //
-// It runs where it was unzipped: Windows has no signed bundle to keep intact.
+// The installer and the portable zip share the same writable app layout.
 //
 // .NET Framework 4.8 ships with Windows 10 and 11, so nothing else installs.
 
@@ -39,7 +39,7 @@ namespace PiWeb
     sealed class TrayApp : ApplicationContext
     {
         public const string AppName = "Pi Web";
-        const string ReleasesUrl = "https://github.com/agegr/pi-web/releases";
+        public const string ReleasesUrl = "https://github.com/gugu-py/pi-web/releases";
 
         readonly string appDir = Path.GetDirectoryName(Application.ExecutablePath);
         string port = Port.Initial;
@@ -167,6 +167,9 @@ namespace PiWeb
             };
             var env = info.EnvironmentVariables;
             env["PI_WEB_APP_PID"] = Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture);
+            // A fresh Windows install has PowerShell, not Git Bash. This is a
+            // process-local default; never write the user's shared pi settings.
+            env["PI_WEB_WINDOWS_APP"] = "1";
             if (!opensPage) env["PI_WEB_NO_OPEN"] = "1";
             // The bundled Node comes last: a Node the user installed stays the
             // one their own projects get.
@@ -435,7 +438,7 @@ namespace PiWeb
         // MARK: Updates
 
         /// Soon after the start and once a day. The app does not replace itself (Windows
-        /// keeps a running .exe locked): it downloads the new zip in the
+        /// keeps a running .exe locked): it downloads the installer in the
         /// browser and says how to put it in place.
         void StartUpdateChecks(int delay)
         {

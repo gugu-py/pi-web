@@ -16,20 +16,21 @@ interface StorageLike {
 
 /**
  * Only an explicit pick from the tool dropdown is ever stored, so a project with none
- * means "never chose here". It falls back to the configured preset rather than silently
- * pinning pi-web's four built-ins over settings.json defaultTools (#700).
+ * means "never chose here". Use configured (#700) unless the fresh composer supplies
+ * an explicit fallback. A saved choice, including configured, always wins.
  */
 export function getPreferredToolPreset(
   projectKey: string,
   storage: StorageLike | null = getBrowserStorage(),
+  fallback: ToolPreset = CONFIGURED_TOOL_PRESET,
 ): ToolPreset {
-  if (!storage) return CONFIGURED_TOOL_PRESET;
+  if (!storage) return fallback;
   try {
     const map = readWorkspaceMap(storage, STORAGE_KEY);
     const value = Object.hasOwn(map, projectKey) ? map[projectKey] : undefined;
-    return isToolPreset(value) ? value : CONFIGURED_TOOL_PRESET;
+    return isToolPreset(value) ? value : fallback;
   } catch {
-    return CONFIGURED_TOOL_PRESET;
+    return fallback;
   }
 }
 

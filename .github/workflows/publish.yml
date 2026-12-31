@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes a pushed v* tag: @agegr/pi-web to npm and the Docker image to GHCR.
+# Every v* tag gets an installable tarball. Registry publishing is separate.
 # npm uses Trusted Publishing (OIDC): no npm token. The package's Trusted
 # Publisher on npmjs.com names this repository and this file (publish.yml), so
 # keep its name.
@@ -30,24 +30,81 @@ jobs:
             exit 1
           fi
 
-  npm:
+  package:
     needs: check-tag
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      id-token: write
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          # Trusted Publishing needs npm 11.5.1 or later; Node 24 bundles it.
           node-version: 24
-          registry-url: https://registry.npmjs.org
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm publish --access public
+      - name: Pack the production build once
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          file="pi-web-$version.tgz"
+          packed=$(npm pack --silent | tail -1)
+          if [ "$packed" != "$file" ]; then mv "$packed" "$file"; fi
+          sha256sum "$file" > "$file.sha256"
+          echo "TARBALL=$PWD/$file" >> "$GITHUB_ENV"
+      - name: Check npm and pnpm installs outside the checkout
+        run: |
+          cd "$(mktemp -d)"
+          npm install --global --prefix "$PWD/npm" "$TARBALL"
+          test "$(npm/bin/pi-web --version)" = "${GITHUB_REF_NAME#v}"
+          test -s npm/lib/node_modules/@agegr/pi-web/.next/BUILD_ID
+          npm install --global pnpm@12
+          export PNPM_HOME="$PWD/pnpm"
+          export PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
+          mkdir -p "$PNPM_HOME/bin"
+          pnpm add -g --allow-build=@agegr/pi-web,node-pty,protobufjs "$TARBALL"
+          test "$(pi-web --version)" = "${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pi-web-package
+          path: pi-web-*.tgz*
+          if-no-files-found: error
+
+  tarball:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pi-web-package
+      - name: Attach package and checksum to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes "" \
+            || gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" pi-web-*.tgz pi-web-*.tgz.sha256 --clobber
+
+  npm:
+    needs: package
+    # A fork cannot publish the upstream scope. The .tgz above needs no npm credentials.
+    if: github.repository == 'agegr/pi-web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: pi-web-package
+      - run: npm publish pi-web-*.tgz --access public
 
   container:
     needs: check-tag

@@ -34,6 +34,8 @@ import { SessionChatPanel } from "./SessionChatPanel";
 import { newTerminalTab, nextTerminalNumber, restoreTerminalTabs, terminalTabLabel, TERMINAL_TABS_KEY, type TerminalTab } from "./terminal-tab-state";
 import { appendSideTab, restoreSideTabs, sideTabsKey } from "./side-tab-state";
 import { useTheme } from "@/hooks/useTheme";
+import { EverydayContext, interfaceChoice } from "@/hooks/useEveryday";
+import { AdvancedMenu } from "./everyday/AdvancedMenu";
 import { useFontPreferences } from "@/hooks/useFontPreferences";
 import { useI18n } from "@/hooks/useI18n";
 import { useBackToClose } from "@/hooks/useBackToClose";
@@ -154,7 +156,9 @@ export function AppShell() {
   useFontPreferences();
   const { locale, t: translate } = useI18n();
   const isMobile = useIsMobile();
-  const isNarrowMobile = useIsNarrowMobile();
+  const everyday = interfaceChoice.use() === "everyday";
+  // Everyday has one advanced menu at all widths instead of a second More overlay.
+  const isNarrowMobile = useIsNarrowMobile() && !everyday;
   useViewportHeight();
 
   // Once the user has granted notification permission, register a Web Push
@@ -2228,8 +2232,21 @@ export function AppShell() {
     </button>
   );
 
+  const titleAction = () => {
+    // After compaction the current messages can lack a user message; count the file too.
+    const hasMessages = selectedSession && (hasUserMessages || selectedSession.messageCount > 0);
+    const disabled = !selectedSession || selectedSession.transient || !hasMessages || autoNameStatus.kind === "naming";
+    const isSuccess = autoNameStatus.kind === "success";
+    const isError = autoNameStatus.kind === "error";
+    const label = autoNameStatus.kind === "naming" ? translate("title.generating")
+      : isSuccess ? translate("title.updated") : isError ? translate("title.failed") : translate("title.generate");
+    const title = !selectedSession || selectedSession.transient ? translate("title.unsaved")
+      : !hasMessages ? translate("title.noMessages") : isError ? autoNameStatus.message : translate("title.generateSession");
+    return { disabled, label, title, isSuccess, isError, onSelect: handleAutoName };
+  };
+
   const renderChatToolbarActions = (mobile: boolean) => {
-    if (!mobile && !showChat) return null;
+    if (everyday || (!mobile && !showChat)) return null;
     return (
       <div style={{ display: "flex", alignItems: "stretch", height: "100%" }}>
         <button
@@ -2293,34 +2310,13 @@ export function AppShell() {
           {!mobile && <span className="top-bar-label">{translate("history.label")}</span>}
         </button>
         {(() => {
-          // 上下文压缩后当前消息可能不再包含 user 消息，需同时参考会话文件的消息总数。
-          const hasMessages = Boolean(
-            selectedSession
-            && (hasUserMessages || selectedSession.messageCount > 0),
-          );
-          const disabled = !selectedSession || selectedSession.transient || !hasMessages || autoNameStatus.kind === "naming";
-          const isSuccess = autoNameStatus.kind === "success";
-          const isError = autoNameStatus.kind === "error";
-          const label = autoNameStatus.kind === "naming"
-            ? translate("title.generating")
-            : isSuccess
-              ? translate("title.updated")
-              : isError
-                ? translate("title.failed")
-                : translate("title.generate");
-          const title = !selectedSession || selectedSession.transient
-            ? translate("title.unsaved")
-            : !hasMessages
-              ? translate("title.noMessages")
-              : isError
-                ? autoNameStatus.message
-                : translate("title.generateSession");
+          const { disabled, label, title, isSuccess, isError, onSelect } = titleAction();
 
           return (
             <button
               type="button"
               onClick={() => {
-                void handleAutoName();
+                void onSelect();
                 if (mobile && isNarrowMobile) setMobileToolbarMoreOpen(true);
               }}
               disabled={disabled}
@@ -2538,14 +2534,14 @@ export function AppShell() {
         aria-label={translate("session.title")}
         aria-pressed={activeTopPanel === "session"}
         aria-hidden={covered ? true : undefined}
-        className={mobile ? "mobile-session-stats" : undefined}
+        className={mobile ? (everyday ? "everyday-mobile-stats" : "mobile-session-stats") : undefined}
         data-mobile-toolbar-stats={mobile ? "true" : undefined}
         style={{
           // The Debug button before it takes the free space (renderDebugButton).
           marginLeft: 0,
           display: "flex", alignItems: "center",
           ...(mobile
-            ? { flex: 1, justifyContent: "flex-end", gap: 7 }
+            ? { flex: 1, justifyContent: "flex-end", gap: everyday ? "0 5px" : 7 }
             : { flexFlow: "row-reverse wrap", alignContent: "flex-start", columnGap: 10 }),
           minWidth: 0,
           paddingLeft: mobile ? 6 : 12,
@@ -2568,7 +2564,13 @@ export function AppShell() {
           event.currentTarget.style.color = activeTopPanel === "session" ? "var(--text)" : "var(--text-muted)";
         }}
       >
-        {mobile ? (
+        {everyday ? (
+          <span className="everyday-usage">
+            {costText && <strong>{costText}</strong>}
+            {desktopContextText && <span style={{ color: contextColor }}>{desktopContextText}</span>}
+            {!costText && !desktopContextText && translate("session.title")}
+          </span>
+        ) : mobile ? (
           <>
             {tokens && tokens.input > 0 && (
               <span className="mobile-session-stat-io" style={{ display: "flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
@@ -2678,11 +2680,46 @@ export function AppShell() {
     );
   };
 
+  const openAdvancedPanel = (panel: TopPanel) => {
+    if (panel === "system" || panel === "tools") handleSystemInfoToggle(panel);
+    else toggleTopPanel(panel);
+  };
+
   // Icon only, right of the chat's actions; on a desktop it takes the bar's free space, so it
-  // sits left of the session stats. It only opens or closes its panel: nothing is loaded here.
+  // sits left of the session stats. Opening the menu or Debug itself loads no session.
   const renderDebugButton = (mobile: boolean) => {
     if (!showChat) return null;
     const open = activeTopPanel === "debug";
+    const size = mobile || everyday ? 16 : 13;
+    const icon = (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: open ? "var(--accent)" : "var(--text-dim)", flexShrink: 0 }} aria-hidden="true">
+        <path d="M8 2l1.9 1.9M16 2l-1.9 1.9M9 7.1v-1a3 3 0 0 1 6 0v1" />
+        <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6zM12 20v-9" />
+        <path d="M6.5 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M21 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4" />
+      </svg>
+    );
+    if (everyday) return (
+      <AdvancedMenu
+        key={sessionKey}
+        mobile={mobile}
+        buttonRef={agentsButtonRef}
+        icon={icon}
+        active={activeTopPanel}
+        closePanel={() => setActiveTopPanel(null)}
+        titleAction={titleAction()}
+        history={selectedSession ? handleViewFullHistory : undefined}
+        branches={sessionHasBranches}
+        terminal={activeCwd ? () => handleOpenTerminal(activeCwd) : undefined}
+        toggleFiles={handleRightPanelToggle}
+        filesOpen={rightPanelOpen}
+        agents={{
+          label: agentsButtonLabel,
+          disabled: !activeSessionFamily,
+          badge: agentsBadge && agentsBadge.count > 0 ? renderAgentsBadge(agentsBadge, true) : null,
+        }}
+        onPanel={openAdvancedPanel}
+      />
+    );
     return (
       <button
         type="button"
@@ -2710,16 +2747,13 @@ export function AppShell() {
         }}
         data-mobile-toolbar-action={mobile ? "debug" : undefined}
       >
-        <svg width={mobile ? 16 : 13} height={mobile ? 16 : 13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: open ? "var(--accent)" : "var(--text-dim)", flexShrink: 0 }} aria-hidden="true">
-          <path d="M8 2l1.9 1.9M16 2l-1.9 1.9M9 7.1v-1a3 3 0 0 1 6 0v1" />
-          <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6zM12 20v-9" />
-          <path d="M6.5 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M21 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4" />
-        </svg>
+        {icon}
       </button>
     );
   };
 
   const renderMainFileToggle = (mobile: boolean) => {
+    if (everyday && showChat && !rightPanelOpen) return null;
     const covered = mobile && isNarrowMobile && mobileToolbarMoreOpen;
     return (
       <button
@@ -2803,7 +2837,8 @@ export function AppShell() {
 
   return (
     <OpenSessionContext.Provider value={openSessionInPage}>
-    <div style={{
+    <EverydayContext.Provider value={everyday}>
+    <div data-interface={everyday ? "everyday" : undefined} style={{
       display: "flex",
       width: "100%",
       height: "var(--app-viewport-height, 100dvh)",
@@ -3591,6 +3626,7 @@ export function AppShell() {
         onStatus={setProjectTrust}
       />
     )}
+    </EverydayContext.Provider>
     </OpenSessionContext.Provider>
   );
 }

@@ -50,7 +50,7 @@
 "remote.tooShort" = "암호는 %@자 이상이어야 합니다.";
 "remote.mismatch" = "두 암호가 일치하지 않습니다.";
 "update.downloadMenu" = "Pi Web %@ 다운로드…";
-"update.downloadDetail" = "새 버전을 다운로드한 다음 Pi Web을 종료하고, zip 파일을 기존 Pi Web 폴더에 덮어써서 압축을 푸세요.";
+"update.downloadDetail" = "다운로드한 후 Pi Web을 종료하고 설치 프로그램을 실행하세요. 업데이트하려면 기존 Pi Web 폴더를 선택하세요.";
 "update.download" = "다운로드";
 "phone.menu" = "어디서나 휴대폰으로 접속(베타)";
 "phone.setup" = "휴대폰 연결…";

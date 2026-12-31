@@ -50,7 +50,7 @@
 "remote.tooShort" = "密码至少需要 %@ 个字符。";
 "remote.mismatch" = "两次输入的密码不一致。";
 "update.downloadMenu" = "下载 Pi Web %@…";
-"update.downloadDetail" = "下载新版本后，先退出 Pi Web，再把 zip 解压覆盖到原来的 Pi Web 文件夹。";
+"update.downloadDetail" = "下载后请退出 Pi Web，再运行安装程序。升级时请选择原安装目录。";
 "update.download" = "下载";
 "phone.menu" = "手机远程访问（测试版）";
 "phone.setup" = "连接手机…";

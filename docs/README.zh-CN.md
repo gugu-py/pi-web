@@ -27,12 +27,23 @@
 | | 下载 | 系统要求 |
 | --- | --- | --- |
 | **Mac** | [Apple 芯片](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-macos-arm64.zip) · [Intel](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-macos-x64.zip) | macOS 13.5 或更高 |
-| **Windows** | [x64](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-windows-x64.zip) · [Arm64](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-windows-arm64.zip) | Windows 10 或 11 |
+| **Windows** | [x64 安装程序（大多数电脑）](https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-windows-x64.exe) · [Arm64 安装程序](https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-windows-arm64.exe) | Windows 10 1903 及以上或 Windows 11 |
 
 - **Mac**：打开 zip，把 **Pi Web** 拖进“应用程序”后打开。第一次打开时，到 系统设置 → 隐私与安全性 点一次**仍要打开**。详见 [Mac 版 Pi Web](./macos-app.zh-CN.md)。
-- **Windows**：把 zip 解压到一个长期存放的文件夹（不要放在 Program Files），运行 **Pi Web.exe**。如果 SmartScreen 提示“Windows 已保护你的电脑”，点**更多信息**，再点**仍要运行**，只需一次。详见 [Windows 版 Pi Web](./windows-app.zh-CN.md)。
+- **Windows**：双击安装程序，确认安装位置即可。无需安装开发工具或打开命令行。详见 [Windows 版 Pi Web](./windows-app.zh-CN.md)。
 
-### 通过 npm
+### 通过 npm 或 pnpm 安装此分支
+
+从 [Releases](https://github.com/gugu-py/pi-web/releases) 下载 `pi-web-版本号.tgz`，将下方文件名替换成实际文件名，任选一条命令安装：
+
+```sh
+npm install -g ./pi-web-版本号.tgz
+pnpm add -g ./pi-web-版本号.tgz
+```
+
+安装后运行 `pi-web`。如果 pnpm 提示审核构建脚本，请检查安装包及原生依赖。此分支与上游共用包名及命令，升级请安装新版本的 `.tgz`，不要用 `pi-web update`，否则可能切回上游版本。
+
+### 通过 npm 安装上游版本
 
 Pi Web 要求 Node.js 22.19.0 或更高版本。先用 `node --version` 检查版本，然后运行：
 

@@ -25,12 +25,23 @@ Local browser UI for the [pi coding agent](https://github.com/earendil-works/pi)
 | | Download | Requires |
 | --- | --- | --- |
 | **Mac** | [Apple silicon](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-macos-arm64.zip) · [Intel](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-macos-x64.zip) | macOS 13.5 or later |
-| **Windows** | [x64](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-windows-x64.zip) · [Arm64](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-windows-arm64.zip) | Windows 10 or 11 |
+| **Windows** | [x64 installer](https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-windows-x64.exe) · [Arm64 installer](https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-windows-arm64.exe) | Windows 10 (1903+) or 11 |
 
 - **Mac**: open the zip, drag **Pi Web** into Applications and open it. The first time, click **Open Anyway** in System Settings → Privacy & Security. See [Pi Web for Mac](./docs/macos-app.md).
-- **Windows**: extract the zip to a folder you keep (not Program Files) and run **Pi Web.exe**. If SmartScreen says "Windows protected your PC", click **More info**, then **Run anyway**, once. See [Pi Web for Windows](./docs/windows-app.md).
+- **Windows**: double-click the installer and choose a folder. No developer tools or command line needed. See [Pi Web for Windows](./docs/windows-app.md).
 
-### From npm
+### Install this fork with npm or pnpm
+
+Download `pi-web-<version>.tgz` from [Releases](https://github.com/gugu-py/pi-web/releases), substitute its actual filename below and use **one** command:
+
+```sh
+npm install -g ./pi-web-<version>.tgz
+pnpm add -g ./pi-web-<version>.tgz
+```
+
+Run `pi-web`. If pnpm requests build approval, review the package and its native dependencies. To update the fork, install the next release tarball, not `pi-web update` (upstream registry). The two builds share a package name and CLI.
+
+### From npm (upstream)
 
 Pi Web requires Node.js 22.19.0 or newer. Check your version with `node --version`, then run:
 

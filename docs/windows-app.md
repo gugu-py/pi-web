@@ -6,15 +6,15 @@ Pi Web for Windows starts the Pi Web server and opens Pi Web in your browser.
 
 ## Install
 
-1. Download the zip for your PC:
-   - [x64 (most PCs)](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-windows-x64.zip)
-   - [Arm64 (Snapdragon and other Arm PCs)](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-windows-arm64.zip)
+Requires Windows 10 version 1903 or later, or Windows 11. You don't need Node.js, npm, Git, Bash or the .NET SDK.
+
+1. Download one installer:
+   - [x64 (most PCs)](https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-windows-x64.exe)
+   - [Arm64 (Snapdragon and other Arm PCs)](https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-windows-arm64.exe)
 
    Not sure which? Settings → System → About: **System type** says x64 or ARM.
-2. Right-click the zip → **Extract All…**, and extract it to a folder you keep, such as your user folder. Not Program Files: Pi Web writes inside its own folder. The zip holds thousands of small files, which Windows' own extractor takes minutes over; [7-Zip](https://www.7-zip.org/), if you have it, is much faster.
-3. Open the **Pi Web** folder and run **Pi Web.exe**. To start it from the Start menu, right-click it → **Pin to Start**.
-
-It needs Windows 10 or 11.
+2. Double-click the `.exe`, keep the default folder or choose a writable location, and click **Install**.
+3. Pi Web opens in your browser. Follow the prompts to connect a model provider. Next time, use the desktop or Start menu shortcut.
 
 ## The First Launch
 
@@ -22,7 +22,7 @@ The app is not signed with a Windows code-signing certificate, so Microsoft Defe
 
 ## Shell Commands
 
-pi runs commands through Bash, which Windows does not have. Either install [Git for Windows](https://git-scm.com/download/win), which brings Git Bash, or turn on **Use PowerShell instead of Bash** in Pi Web's Settings → General.
+The desktop app defaults to Windows PowerShell when no tools have been configured. Existing tool settings are preserved. Git is optional for chat; tasks that use Git require it.
 
 ## Using It
 
@@ -69,15 +69,15 @@ The network's key is kept in `%LOCALAPPDATA%\Pi Web\phone-access.json`, in your 
 
 ## Updates
 
-When a new version is released, a red dot appears on the tray icon, and **Check for Updates…** in its menu becomes **Download Pi Web <version>…**. The dot goes once you open the menu; the item stays until you update. Downloading opens the new zip in your browser. Then quit Pi Web and extract the zip over your Pi Web folder: Windows keeps a running app's files locked, so the app does not replace itself.
+When a new version is released, a red dot appears on the tray icon, and **Check for Updates…** in its menu becomes **Download Pi Web <version>…**. The dot goes once you open the menu; the item stays until you update. After downloading, quit Pi Web from the tray, run the installer and keep your existing installation directory.
 
-Pi Web looks for a new version when it starts and once a day; **Check for Updates…** looks right away. The version above it opens the [releases page](https://github.com/agegr/pi-web/releases), with what changed in each version.
+Pi Web looks for a new version when it starts and once a day; **Check for Updates…** looks right away. The version above it opens the [releases page](https://github.com/gugu-py/pi-web/releases), with what changed in each version.
 
 ## Files
 
 | Path | What |
 | --- | --- |
-| The `Pi Web` folder you extracted | The app, with its Node.js and Pi Web |
+| Installation directory (default `%LOCALAPPDATA%\Programs\Pi Web`) | The app, with its Node.js and Pi Web |
 | `%LOCALAPPDATA%\Pi Web\remote-access-password` | The password for other devices, encrypted, when you set one |
 | `%LOCALAPPDATA%\Pi Web\phone-access.json` | The key of the phone access network, once you turn it on |
 | `HKEY_CURRENT_USER\Software\Pi Web` | The app's switches |
@@ -85,8 +85,8 @@ Pi Web looks for a new version when it starts and once a day; **Check for Update
 | `%LOCALAPPDATA%\Pi Web\Logs\phone-access.log` | The last run's phone access log |
 | `%USERPROFILE%\.pi\agent\` | pi's data, shared with the CLI |
 
-To uninstall, turn off **Start at Login** if you use it, then quit Pi Web and delete the `Pi Web` folder (Shift+Delete skips the Recycle Bin and is much faster for its thousands of files), `%LOCALAPPDATA%\Pi Web` and the registry key `HKEY_CURRENT_USER\Software\Pi Web`. Leave `%USERPROFILE%\.pi\agent` unless you want to remove pi's data too.
+To uninstall, quit Pi Web from the tray, then remove **Pi Web** in Windows Settings → Apps. Sessions, projects, settings and credentials are preserved.
 
 ## Building It
 
-`packaging/windows/build-app.sh` builds the zip (the launcher needs the .NET SDK and the Visual Studio C++ tools); `.github/workflows/windows-app.yml` runs it for each release and starts the result. See the script's header for its options.
+Only the build machine needs the .NET SDK, Visual Studio C++ tools and Inno Setup 6.3+. `packaging/windows/build-app.sh` builds the installer and portable zip. `.github/workflows/windows-app.yml` checks install, upgrade, startup and uninstall on each release.

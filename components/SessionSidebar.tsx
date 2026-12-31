@@ -116,6 +116,7 @@ import {
   UNREAD_SESSIONS_STORAGE_KEY,
 } from "@/lib/unread-markers";
 import { isPageAttended, subscribePageAttention } from "@/lib/user-attention";
+import { everydayFiles, useEveryday } from "@/hooks/useEveryday";
 import { useFilesPlacement } from "@/hooks/useFilesPlacement";
 import { useI18n } from "@/hooks/useI18n";
 import { usePageHidden } from "@/hooks/usePageHidden";
@@ -603,7 +604,10 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
   const filesPlacement = useFilesPlacement();
   const stacked = !isMobile && filesPlacement === "below";
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>(() => loadSidebarTab());
-  const [filesCollapsed, setFilesCollapsed] = useState(() => loadFilesCollapsed());
+  const everyday = useEveryday();
+  const everydayFold = everydayFiles.use();
+  const [defaultFilesCollapsed, setFilesCollapsed] = useState(() => loadFilesCollapsed());
+  const filesCollapsed = everyday ? everydayFold === "folded" : defaultFilesCollapsed;
   const sessionsTabRef = useRef<HTMLButtonElement>(null);
   const filesTabRef = useRef<HTMLButtonElement>(null);
   const sessionsPanelRef = useRef<HTMLDivElement>(null);
@@ -619,7 +623,8 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
   const [pinnedCollapsed, setPinnedCollapsed] = useState(() => loadPinnedCollapsed());
   // The list by project (groups) or by date across projects, and the date
   // sections folded there; both per browser.
-  const [listMode, setListMode] = useState<SidebarListMode>(() => loadListMode());
+  const [savedListMode, setListMode] = useState<SidebarListMode>(() => loadListMode());
+  const listMode = everyday ? "projects" : savedListMode;
   const [recentCollapsed, setRecentCollapsed] = useState<readonly RecentSection[]>(() => loadRecentCollapsed());
   // The archive view's folded projects, per browser (lib/sidebar-prefs.ts).
   const [archiveCollapsed, setArchiveCollapsed] = useState<readonly string[]>(() => loadArchiveCollapsed());
@@ -1600,9 +1605,12 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
   // the restore after hydration sets the state directly and does not.
   const setFilesSectionCollapsed = useCallback((collapsed: boolean) => {
     if (collapsed !== filesCollapsedRef.current) startFilesFold(collapsed ? "out" : "in");
-    setFilesCollapsed(collapsed);
-    saveFilesCollapsed(collapsed);
-  }, [startFilesFold]);
+    if (everyday) everydayFiles.set(collapsed ? "folded" : "open");
+    else {
+      setFilesCollapsed(collapsed);
+      saveFilesCollapsed(collapsed);
+    }
+  }, [everyday, startFilesFold]);
 
   // A hidden panel is display: none, and browsers do not reliably keep the
   // scroll position of what it holds. Positions are noted as the user
@@ -1909,9 +1917,15 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
   // The selection still to reveal, and the last one seen.
   const openRevealRef = useRef<string | null>(null);
   const openRevealSessionIdRef = useRef<string | null>(null);
+  const revealListModeRef = useRef(listMode);
   // A fork's focus rule for its copy's row (openForked), used by the reveal of that session only.
   const openRevealFocusRef = useRef<{ sessionId: string; takeFocusFrom: (active: Element) => boolean } | null>(null);
   useEffect(() => {
+    // An interface switch can also change lists without a toolbar click.
+    if (revealListModeRef.current !== listMode) {
+      revealListModeRef.current = listMode;
+      openRevealRef.current = selectedSessionId;
+    }
     if (selectedSessionId !== openRevealSessionIdRef.current) {
       openRevealSessionIdRef.current = selectedSessionId;
       openRevealRef.current = selectedSessionId;
@@ -2646,9 +2660,10 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
   // What the toolbar row's widths depend on: New's label, and the tabs (the
   // chosen tab's label is bolder, the files tab carries the count). The
   // brand's text reports its own changes (fitHeader).
+  const newLabel = everyday ? "" : t("sidebar.new");
   const fitHeader = useHeaderFit(headerRef, (stacked
-    ? ["below", t("sidebar.new")]
-    : ["tabs", t("sidebar.tabSessions"), t("sidebar.tabFiles"), t("sidebar.new"), explorerCwd && changesCount > 0 ? changesCount : "", sidebarTab]
+    ? ["below", newLabel]
+    : ["tabs", t("sidebar.tabSessions"), t("sidebar.tabFiles"), newLabel, explorerCwd && changesCount > 0 ? changesCount : "", sidebarTab]
   ).join("\n"));
   const archivedCount = model.archivedCount;
 
@@ -2813,7 +2828,7 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
           </div>
         )}
         <span className="sidebar-header-spacer" />
-        <button
+        {!everyday && <button
           type="button"
           className="sidebar-new-button"
           onClick={(event) => handleNewSession(event.currentTarget)}
@@ -2826,8 +2841,8 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
           aria-keyshortcuts="Control+Alt+N"
         >
           <PlusIcon size={12} />
-          <span className="sidebar-new-label">{t("sidebar.new")}</span>
-        </button>
+          <span className="sidebar-new-label">{newLabel}</span>
+        </button>}
         <button
           ref={searchButtonRef}
           type="button"
@@ -2853,7 +2868,7 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
         >
           <SearchIcon size={16} />
         </button>
-        <button
+        {!everyday && <button
           type="button"
           className={`sidebar-search-toggle sidebar-list-mode-toggle${listModePressed ? " is-active" : ""}`}
           aria-pressed={listModePressed}
@@ -2862,7 +2877,7 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
           onClick={handleToggleListMode}
         >
           <ClockIcon size={15} />
-        </button>
+        </button>}
       </div>
 
       {/* Sessions: every project's sessions, or the archive. A tab's panel,
@@ -2877,6 +2892,18 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
         className="sidebar-panel sidebar-sessions-panel"
         onScrollCapture={rememberScroll}
       >
+        {everyday && !archiveView && (
+          <button
+            type="button"
+            className="everyday-new-project"
+            aria-haspopup="dialog"
+            title={`${t("directoryPicker.newDirectory")} / ${t("workspace.openFolder")}`}
+            onClick={(event) => askFolderForNewSession(event.currentTarget)}
+          >
+            <FolderPlusIcon size={18} />
+            <span>{t("everyday.newProject")}</span>
+          </button>
+        )}
         <SessionSearch
           open={sessionSearchOpen}
           query={sessionSearchQuery}
@@ -2997,7 +3024,7 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
               {changedFilesTitle && <span className="sidebar-files-section-count" aria-hidden="true">· {changesCount}</span>}
             </button>
             <div className="sidebar-files-keys" role="group" aria-label={t("sidebar.fileActions")}>
-              {terminalButton}
+              {!everyday && terminalButton}
               {uploadButton}
               {newFolderButton}
               {refreshButton}
@@ -3068,7 +3095,7 @@ function SessionSidebarView({ selectedSessionId, onSelectSession, onSelectSideCh
                 search is the toolbar row's search button. */}
             {!stacked && explorerCwd && (
               <div className="sidebar-files-actions" role="group" aria-label={t("sidebar.fileActions")}>
-                {onOpenTerminal && terminalButton}
+                {!everyday && onOpenTerminal && terminalButton}
                 {uploadButton}
                 {newFolderButton}
                 {refreshButton}

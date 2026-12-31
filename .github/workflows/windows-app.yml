@@ -1,12 +1,12 @@
 name: Windows App
 
 # Builds Pi Web for Windows (packaging/windows) for x64 and arm64 from the
-# tagged commit's own build, tests the x64 zip on the runner, and
-# attaches the zips, each with the file its update check reads, to the tag's
+# tagged commit's own build, tests the x64 installation on the runner, and
+# attaches the installers, portable zips and update feeds to the tag's
 # GitHub Release, which it creates as a draft when missing (docs/release.md,
 # step 5), as the macOS App workflow does.
-# Pull requests that touch the app, and manual runs, only build the zips as
-# workflow artifacts.
+# Pull requests that touch the app, and manual runs, only build workflow
+# artifacts.
 
 on:
   push:
@@ -34,7 +34,7 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
     defaults:
       run:
         shell: bash
@@ -59,12 +59,15 @@ jobs:
       - name: Pack
         run: echo "TARBALL=$PWD/$(npm pack --silent | tail -1)" >> "$GITHUB_ENV"
 
+      - name: Install Inno Setup
+        shell: powershell
+        run: choco install innosetup --version=6.7.1 --allow-downgrade --no-progress -y
       - name: Build Pi Web (x64)
         run: ARCH=x64 REQUIRE_LAUNCHER=1 PI_WEB_TARBALL="$TARBALL" packaging/windows/build-app.sh
       - name: Build Pi Web (arm64)
         run: ARCH=arm64 REQUIRE_LAUNCHER=1 PI_WEB_TARBALL="$TARBALL" packaging/windows/build-app.sh
 
-      # Unzip it as a user would and start it, three times:
+      # Install in a custom location, upgrade in place, then exercise the app:
       # 1. it serves the page, notices a newer release in a local feed (its
       #    log says so) without opening any window (UI Automation finds none:
       #    the tray icon's red dot is the whole notice), and when the launcher
@@ -84,9 +87,25 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Security
-          $dir = Join-Path $env:RUNNER_TEMP "pi-web-app"
-          Expand-Archive packaging/windows/out/Pi-Web-windows-x64.zip -DestinationPath $dir
-          $exe = Join-Path $dir "Pi Web\Pi Web.exe"
+          $dir = Join-Path $env:RUNNER_TEMP "安装测试\Pi Web"
+          $exe = Join-Path $dir "Pi Web.exe"
+          $setup = (Resolve-Path packaging/windows/out/Pi-Web-windows-x64.exe).Path
+          # Only the test feed needs Python. The installer and the app inherit
+          # stock Windows paths, not the runner's developer tools.
+          $python = (Get-Command python.exe).Source
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          function Run-Setup($file, $options) {
+            $p = Start-Process -FilePath $file -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART $options" -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "$file failed: $($p.ExitCode)" }
+          }
+          Run-Setup $setup "/DIR=`"$dir`""
+          if (!(Test-Path $exe)) { throw 'custom installation path ignored' }
+          # A missing file must be restored in the remembered directory without /DIR.
+          Remove-Item $exe
+          Run-Setup $setup ''
+          if (!(Test-Path $exe)) { throw 'upgrade ignored the original folder' }
+          if (!(Test-Path (Join-Path $dir 'unins000.exe'))) { throw 'no uninstaller' }
+          $node = Join-Path $dir 'payload\node\node.exe'
           $log = Join-Path $env:LOCALAPPDATA "Pi Web\Logs\server.log"
           $port = 30199
           $env:PORT = "$port"
@@ -120,15 +139,32 @@ jobs:
           New-Item -ItemType Directory $feed | Out-Null
           # This build's own file, as a later release would carry it.
           $next = Get-Content packaging/windows/out/Pi-Web-windows-x64.json -Raw | ConvertFrom-Json
+          if ($next.url -notlike 'https://github.com/gugu-py/pi-web/releases/download/*/Pi-Web-windows-x64.exe' -or $next.sha256 -ne (Get-FileHash $setup).Hash) { throw 'installer feed mismatch' }
           $next.version = "99.0.0"
           Set-Content (Join-Path $feed "latest.json") ($next | ConvertTo-Json)
-          $server = Start-Process python -ArgumentList "-m", "http.server", "8765", "--bind", "127.0.0.1" -WorkingDirectory $feed -PassThru -WindowStyle Hidden -RedirectStandardError $feedLog
+          $server = Start-Process $python -ArgumentList "-m", "http.server", "8765", "--bind", "127.0.0.1" -WorkingDirectory $feed -PassThru -WindowStyle Hidden -RedirectStandardError $feedLog
           $env:PI_WEB_UPDATE_URL = "http://127.0.0.1:8765/latest.json"
           # The app asks once, 5 s after it starts, then a day later: a feed
           # that is not up yet on a slow runner would never be noticed.
           $null = Wait-Page $env:PI_WEB_UPDATE_URL
+          # Hide the runner's known Git Bash and PowerShell 7 locations too.
+          $env:ProgramFiles = Join-Path $env:RUNNER_TEMP 'empty-program-files'
+          ${env:ProgramFiles(x86)} = $env:ProgramFiles
           $app = Start-Process -FilePath $exe -PassThru
           $seconds = Wait-Page "http://127.0.0.1:$port/"
+          $tools = Invoke-RestMethod "http://127.0.0.1:$port/api/tools/settings"
+          if (!$tools.powerShellEnabled) { throw 'fresh install depends on Bash' }
+          Push-Location (Join-Path $dir 'payload\app')
+          @'
+          import { createLocalPowerShellOperations } from '@earendil-works/pi-coding-agent';
+          let output = '';
+          const result = await createLocalPowerShellOperations().exec('Write-Output pi-ready', process.cwd(), {
+            onData: data => { output += data; }, timeout: 15,
+          });
+          if (result.exitCode !== 0 || !output.includes('pi-ready')) throw new Error(output);
+          '@ | & $node --input-type=module
+          if ($LASTEXITCODE -ne 0) { throw 'built-in Windows PowerShell check failed' }
+          Pop-Location
           if (Test-Path $log) { Get-Content $log }
           "ready after about $seconds s, node.exe from the app: $((& $ours).Count)"
           $noticed = $false
@@ -196,8 +232,8 @@ jobs:
           $listen = @(Get-NetTCPConnection -LocalPort $port -State Listen | ForEach-Object { $_.LocalAddress })
           "listening on: $($listen -join ', ')"
           if (($listen -join ",") -ne "127.0.0.1") { throw "phone access opened Pi Web's port to the network" }
-          $core = Join-Path $dir "Pi Web\payload\easytier\easytier-core.exe"
-          & node packaging/phone-access/e2e.mjs $core (Join-Path $env:LOCALAPPDATA "Pi Web\Logs\phone-access.log") $port $password
+          $core = Join-Path $dir "payload\easytier\easytier-core.exe"
+          & $node packaging/phone-access/e2e.mjs $core (Join-Path $env:LOCALAPPDATA "Pi Web\Logs\phone-access.log") $port $password
           if ($LASTEXITCODE) { throw "the phone did not reach Pi Web" }
           function Assert-NoTunnel($when) {
             for ($i = 0; $i -lt 20; $i++) {
@@ -219,6 +255,11 @@ jobs:
           Assert-NoTunnel "while the app shows the error"
           if ($app.HasExited) { throw "the app showed no error" }
           Stop-Process -Id $app.Id -Force
+          $app.WaitForExit()
+          Run-Setup (Join-Path $dir 'unins000.exe') ''
+          if (Test-Path $exe) { throw 'uninstall left the app behind' }
+          if (!(Test-Path $log)) { throw 'uninstall removed user data' }
+          if ((Get-ItemProperty -Path $run).'Pi Web') { throw 'uninstall left the login command behind' }
 
       # One artifact per architecture, so a tester downloads only the one
       # they need (an artifact downloads as a zip of everything in it).
@@ -226,6 +267,7 @@ jobs:
         with:
           name: pi-web-windows-x64
           path: |
+            packaging/windows/out/Pi-Web-windows-x64.exe
             packaging/windows/out/Pi-Web-windows-x64.zip
             packaging/windows/out/Pi-Web-windows-x64.json
           if-no-files-found: error
@@ -233,6 +275,7 @@ jobs:
         with:
           name: pi-web-windows-arm64
           path: |
+            packaging/windows/out/Pi-Web-windows-arm64.exe
             packaging/windows/out/Pi-Web-windows-arm64.zip
             packaging/windows/out/Pi-Web-windows-arm64.json
           if-no-files-found: error
@@ -260,4 +303,4 @@ jobs:
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes "" \
             || gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" Pi-Web-windows-*.zip Pi-Web-windows-*.json --clobber
+          gh release upload "$GITHUB_REF_NAME" Pi-Web-windows-*.exe Pi-Web-windows-*.zip Pi-Web-windows-*.json --clobber

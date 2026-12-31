@@ -260,6 +260,7 @@ export interface UseAgentSessionOptions {
   setToolPreset?: (preset: ToolPreset) => void;
   /** The project a tool preset pick is remembered for (`workspaceKeyOf`); may still be the raw cwd for the first renders. */
   projectKey?: string | null;
+  newSessionToolFallback?: ToolPreset;
   /** A prompt was sent: the transcript anchors its message (useTranscriptScroll's `anchorPrompt`). */
   onPromptSent?: () => void;
   /** Streamed output arrived: the transcript follows it at the tail (`followLiveOutput`). */
@@ -414,6 +415,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [agentRunning, setAgentRunning] = useState(false);
   const [bashRunning, setBashRunning] = useState(false);
   const [pendingBash, setPendingBash] = useState<PendingBash | null>(null);
+  // Snapshot at creation: switching the interface must not upgrade an open draft.
+  const newPresetFallback = useRef(opts.newSessionToolFallback ?? CONFIGURED_TOOL_PRESET);
   const [toolPreset, setToolPreset] = useState<ToolPreset>(CONFIGURED_TOOL_PRESET);
   const [promptMissingCwd, setPromptMissingCwd] = useState<string | null>(null);
   const [retryInfo, setRetryInfo] = useState<{ attempt: number; maxAttempts: number; errorMessage?: string } | null>(null);
@@ -623,7 +626,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
     // A session started, or starting, has the preset the composer showed then.
     if (!isNew || sessionIdRef.current || ensuringNewSessionRef.current) return;
-    setToolPresetState(getPreferredToolPreset(presetProjectKey));
+    setToolPresetState(getPreferredToolPreset(presetProjectKey, undefined, newPresetFallback.current));
   }, [isNew, presetProjectKey, setToolPresetState]);
   useLayoutEffect(() => {
     if (!existingSessionId || newSessionPromotedRef.current || !presetProjectKeyRef.current) return;

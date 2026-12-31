@@ -3,6 +3,8 @@
 # launcher (launcher/, C# for .NET Framework 4.8), zipped as
 # out/Pi-Web-windows-<arch>.zip with one folder, "Pi Web", inside. Like the
 # macOS zip, the name carries no version (releases/latest/download/<name>).
+# Inno Setup 6.3+ packages the same stage as a per-user installer. Set ISCC
+# to override the default compiler path (Git Bash notation).
 #
 #   packaging/windows/build-app.sh
 #
@@ -140,4 +142,8 @@ rm -rf "$work"
 echo "    zip $(du -sh "$zip" | cut -f1)"
 echo "    $zip"
 # What installed apps read to find this one.
-node "$here/../update-feed.mjs" "$zip" "$version"
+echo "==> Windows installer"
+iscc="${ISCC:-$(command -v ISCC.exe || echo '/c/Program Files (x86)/Inno Setup 6/ISCC.exe')}"
+[[ -f "$iscc" ]] || { echo "Inno Setup 6.3+ required; set ISCC to ISCC.exe" >&2; exit 1; }
+(cd "$here" && MSYS2_ARG_CONV_EXCL='*' "$iscc" /Qp "/DArch=$arch" "/DAppVersion=$version" installer.iss)
+node "$here/../update-feed.mjs" "$out/Pi-Web-windows-$arch.exe" "$version" gugu-py/pi-web

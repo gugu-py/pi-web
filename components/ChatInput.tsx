@@ -52,6 +52,9 @@ import { DismissButton } from "./DismissButton";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useEnterSendMode } from "@/hooks/useEnterSendMode";
 import { useI18n } from "@/hooks/useI18n";
+import { useEveryday } from "@/hooks/useEveryday";
+import { EVERYDAY_PRESETS, EVERYDAY_PRESET_LABELS } from "@/lib/everyday";
+import { MoreIcon } from "./SidebarIcons";
 import { useChatAppearance } from "@/hooks/useChatAppearance";
 import { useFontPreferences } from "@/hooks/useFontPreferences";
 import type { ToolPreset } from "@/lib/tool-presets";
@@ -480,6 +483,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   compact = false,
 }: Props, ref) {
   const { t, locale } = useI18n();
+  const everyday = useEveryday() && !compact;
   const { fontSize } = useChatAppearance();
   const { ui: uiFontFamily, uiWeight } = useFontPreferences();
   const isMobile = useIsMobile();
@@ -1818,7 +1822,10 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
     return thinkingLevelMap[lvl] ?? lvl;
   })();
   const rawToolPresetLabel = Object.entries(TOOL_PRESET_MAP).find(([, v]) => v === (toolPreset ?? "configured"))?.[0] ?? "configured";
-  const toolPresetLabel = rawToolPresetLabel === "chat-only" ? t("chat.chatOnly") : rawToolPresetLabel;
+  const toolPresetLabel = everyday ? t(EVERYDAY_PRESET_LABELS[toolPreset ?? "configured"])
+    : rawToolPresetLabel === "chat-only" ? t("chat.chatOnly") : rawToolPresetLabel;
+  const showExtraControls = !everyday || controlsMenuOpen;
+  const mobileStrip = isMobile && showExtraControls;
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -1854,8 +1861,8 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
   const isStrayClick = (e: React.MouseEvent) => isRunEndStrayClick(e.detail, performance.now() - runEndedAtRef.current);
 
   useEffect(() => {
-    if (!isMobile) setControlsMenuOpen(false);
-  }, [isMobile]);
+    if (!isMobile || everyday) setControlsMenuOpen(false);
+  }, [isMobile, everyday]);
 
 
 
@@ -2747,6 +2754,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
           ) : (
             <button
               onClick={handleSend}
+              className={everyday ? "everyday-send" : undefined}
               disabled={!value.trim() && !attachedImages.length}
               title={t("chat.send")}
               aria-label={t("chat.send")}
@@ -2755,13 +2763,13 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 alignSelf: "flex-end",
                 display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                 // Mobile: icon-only so the placeholder and draft keep the width.
-                ...(isMobile ? { width: 36, height: 36, padding: 0 } : { padding: "7px 14px" }),
+                ...(isMobile ? { width: 36, height: 36, padding: 0 } : { padding: everyday ? "5px 10px" : "7px 14px" }),
                 background: (value.trim() || attachedImages.length) ? "var(--accent)" : "var(--bg-panel)",
                 border: "none",
                 borderRadius: 8,
                 color: (value.trim() || attachedImages.length) ? "var(--accent-contrast)" : "var(--text-dim)",
                 cursor: (value.trim() || attachedImages.length) ? "pointer" : "not-allowed",
-                fontSize: 13,
+                fontSize: everyday ? 12 : 13,
                 fontWeight: 600,
                 letterSpacing: "-0.01em",
                 boxShadow: (value.trim() || attachedImages.length) ? "0 1px 3px color-mix(in srgb, var(--accent) 25%, transparent)" : "none",
@@ -2789,13 +2797,13 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
         {!compact && <div className="chat-input-controls" style={{
           marginTop: isMobile ? 4 : 8,
           display: isMobile ? "grid" : "flex",
-          gridTemplateColumns: isMobile ? "minmax(0, 1fr) auto" : undefined,
+          gridTemplateColumns: isMobile ? (everyday ? "minmax(0, max-content) auto" : "minmax(0, 1fr) auto") : undefined,
           alignItems: "center",
           gap: 6,
         }}>
 
           {/* LEFT: attach + model selector (idle) or steer/followup toggle (streaming) */}
-          <div style={{ flex: isMobile ? "1 1 auto" : "0 0 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 2 }}>
+          <div style={{ flex: isMobile ? "1 1 auto" : everyday ? "0 1 auto" : "0 0 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 2 }}>
             <button
               onClick={() => fileInputRef.current?.click()}
              title={t("chat.attachFiles")}
@@ -2839,18 +2847,38 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
           </div>
 
           {/* spacer */}
-          {!isMobile && <div style={{ flex: 1 }} />}
+          {!isMobile && !everyday && <div style={{ flex: 1 }} />}
 
           {/* RIGHT: thinking + tools preset + compact + sound (idle) | Stop + sound (streaming) */}
-          <div ref={controlsMenuRef} style={{
-            flex: "0 0 auto",
+          <div ref={controlsMenuRef} onKeyDown={(event) => {
+            if (!everyday || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            if (!toolDropdownOpen && !thinkingDropdownOpen && !controlsMenuOpen) return;
+            event.preventDefault();
+            const target = toolDropdownOpen ? toolDropdownRef.current : thinkingDropdownOpen ? thinkingDropdownRef.current : null;
+            setToolDropdownOpen(false);
+            setThinkingDropdownOpen(false);
+            if (!target) setControlsMenuOpen(false);
+            (target ?? event.currentTarget).querySelector<HTMLButtonElement>(target ? "button" : ".everyday-more")?.focus();
+          }} style={{
+            flex: everyday ? "1 0 auto" : "0 0 auto",
             display: "flex",
             alignItems: "center",
             justifyContent: "flex-end",
             position: "relative",
             marginLeft: isMobile ? 0 : "auto",
           }}>
-            {isMobile && (
+            {everyday && !isStreaming && onCompact && !isCompacting && (
+              <button type="button" className="everyday-more" aria-expanded={controlsMenuOpen}
+                title={t("chat.moreControls")} aria-label={t("chat.moreControls")}
+                onClick={() => {
+                  setThinkingDropdownOpen(false);
+                  setToolDropdownOpen(false);
+                  setControlsMenuOpen((open) => !open);
+                }}>
+                <MoreIcon size={17} />
+              </button>
+            )}
+            {isMobile && !everyday && (
               <button
                 type="button"
                  title={controlsMenuOpen ? undefined : t("chat.moreControls")}
@@ -2893,10 +2921,12 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
               </button>
             )}
             <div style={{
-              display: isMobile ? (controlsMenuOpen ? "flex" : "none") : "flex",
+              display: mobileStrip ? (controlsMenuOpen ? "flex" : "none") : "flex",
+              flex: everyday ? "1 0 auto" : undefined,
+              justifyContent: everyday ? "flex-end" : undefined,
               alignItems: "center",
               gap: isMobile ? 1 : 2,
-              ...(isMobile ? {
+              ...(mobileStrip ? {
                 position: "absolute",
                 right: 0,
                 bottom: 0,
@@ -2914,7 +2944,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
               } : null),
             }}>
             {onThinkingLevelChange && (
-              <div ref={thinkingDropdownRef} style={{ position: "relative" }}>
+              <div ref={thinkingDropdownRef} style={{ position: everyday && isMobile ? "static" : "relative", marginRight: everyday ? "auto" : undefined }}>
                 <button
                   onClick={() => setThinkingDropdownOpen((v) => !v)}
                   title={isStreaming
@@ -2947,12 +2977,13 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                     <line x1="7" y1="18" x2="12" y2="18" />
                     <line x1="8" y1="21" x2="11" y2="21" />
                   </svg>
-                  {(!isMobile || controlsMenuOpen) && <span style={{ whiteSpace: "nowrap" }}>{thinkingDisplayLabel}</span>}
+                  {(everyday || !isMobile || controlsMenuOpen) && <span className={everyday ? "everyday-thinking" : undefined} style={{ whiteSpace: "nowrap" }}>{thinkingDisplayLabel}</span>}
                 </button>
                 {thinkingDropdownOpen && (
                   <div className="motion-open-up" style={{
                     position: "absolute", bottom: "calc(100% + 6px)",
-                    ...(isMobile ? { left: 0 } : { right: 0 }),
+                    ...(everyday && isMobile ? { right: 0, width: "min(300px, 100vw - 32px)" }
+                      : isMobile || everyday ? { left: 0 } : { right: 0 }),
                     zIndex: 100, background: "var(--bg)", border: "1px solid var(--border)",
                     borderRadius: 8, boxShadow: "0 -4px 16px rgba(0,0,0,0.10)",
                     overflow: "hidden", minWidth: 180,
@@ -3006,7 +3037,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                 )}
               </div>
             )}
-            {!isStreaming && onToolPresetChange && (
+            {!isStreaming && onToolPresetChange && !(everyday && mobileStrip) && (
               <div ref={toolDropdownRef} style={{
                 // On a phone the menu opens from the strip's right edge, not
                 // the button's: its preset descriptions are wider than the room
@@ -3017,13 +3048,15 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                   onClick={(e) => { if (!isStreaming && !isStrayClick(e)) setToolDropdownOpen((v) => !v); }}
                   disabled={isStreaming}
                   title={t("chat.changeToolPreset") + `: ${toolPresetLabel}`}
-                  aria-label={t("chat.changeToolPreset")}
+                  aria-label={everyday ? `${t("chat.changeToolPreset")}: ${toolPresetLabel}` : t("chat.changeToolPreset")}
+                  aria-expanded={toolDropdownOpen}
+                  data-access={everyday ? toolPreset ?? "configured" : undefined}
                   style={{
                     display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
                     padding: isMobile ? "0 10px" : "8px 12px",
                     width: isMobile ? "auto" : undefined,
                     height: controlSize,
-                    background: toolDropdownOpen ? "var(--bg-hover)" : "none",
+                    background: toolDropdownOpen ? "var(--bg-hover)" : "var(--access-bg, none)",
                     border: "none",
                     borderRadius: 9,
                     color: "var(--text-muted)",
@@ -3037,14 +3070,14 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                     e.currentTarget.style.color = "var(--text)";
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.background = toolDropdownOpen ? "var(--bg-hover)" : "none";
+                    e.currentTarget.style.background = toolDropdownOpen ? "var(--bg-hover)" : "var(--access-bg, none)";
                     e.currentTarget.style.color = "var(--text-muted)";
                   }}
                 >
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
                   </svg>
-                  {(!isMobile || controlsMenuOpen) && <span style={{ whiteSpace: "nowrap" }}>{toolPresetLabel}</span>}
+                  {(everyday || !isMobile || controlsMenuOpen) && <span style={{ whiteSpace: "nowrap" }}>{toolPresetLabel}</span>}
                 </button>
                 {toolDropdownOpen && (
                   <div className="motion-open-up" style={{
@@ -3056,11 +3089,12 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                     borderRadius: 8, boxShadow: "0 -4px 16px rgba(0,0,0,0.10)",
                     overflow: "hidden", minWidth: 120,
                   }}>
-                    {TOOL_PRESETS.map((lvl) => {
+                    {(everyday ? EVERYDAY_PRESETS : TOOL_PRESETS).map((lvl) => {
                       const preset = TOOL_PRESET_MAP[lvl];
                       const isActive = (toolPreset ?? "configured") === preset;
                       let desc: string;
-                      if (lvl === "configured") desc = t("chat.configuredTools");
+                      if (everyday) desc = t(lvl === "full" ? "everyday.workHint" : "everyday.readHint");
+                      else if (lvl === "configured") desc = t("chat.configuredTools");
                       else if (lvl === "chat-only") desc = t("chat.chatOnly");
                       else if (lvl === "read-only") desc = t("chat.readOnlyTools", { count: 4 });
                       else if (lvl === "default") desc = t("chat.builtInTools", { count: 4 });
@@ -3068,7 +3102,12 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                       return (
                         <button
                           key={lvl}
-                          onClick={() => { setToolDropdownOpen(false); if (!isActive) onToolPresetChange(preset); }}
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            setToolDropdownOpen(false);
+                            if (everyday) toolDropdownRef.current?.querySelector("button")?.focus();
+                            if (!isActive) onToolPresetChange(preset);
+                          }}
                           style={{
                             display: "flex", alignItems: "center", gap: 8,
                             width: "100%", padding: "7px 12px",
@@ -3085,8 +3124,15 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
                           {isActive
                             ? <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><polyline points="1.5 5 4 7.5 8.5 2.5" /></svg>
                             : <span style={{ width: 10, flexShrink: 0 }} />}
-                          <span style={{ flex: 1 }}>{lvl}</span>
-                          <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 8 }}>{desc}</span>
+                          {everyday ? (
+                            <span className="everyday-access-option" data-access={preset}>
+                              {t(EVERYDAY_PRESET_LABELS[preset])}
+                              <small>{desc}</small>
+                            </span>
+                          ) : <>
+                            <span style={{ flex: 1 }}>{lvl}</span>
+                            <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 8 }}>{desc}</span>
+                          </>}
                         </button>
                       );
                     })}
@@ -3095,7 +3141,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
               </div>
             )}
 
-            {(!isStreaming || isCompacting) && onCompact && (
+            {(showExtraControls || isCompacting) && (!isStreaming || isCompacting) && onCompact && (
               <div>
                 <button
                   onClick={isCompacting ? onAbortCompaction : (e) => { if (!isStrayClick(e)) onCompact(); }}
@@ -3160,7 +3206,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
               </button>
             )}
 
-            {onSoundToggle !== undefined && (
+            {onSoundToggle !== undefined && (!everyday || !isMobile || mobileStrip || isStreaming || !onCompact) && (
               <button
                 onClick={onSoundToggle}
                  title={soundEnabled ? t("chat.disableSound") : t("chat.enableSound")}

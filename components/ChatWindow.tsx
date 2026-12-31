@@ -48,6 +48,7 @@ import { createChatToolbarFeed, type ChatToolbarFeed } from "@/lib/chat-toolbar-
 import { labelsByMessage, type EntryLabels } from "@/lib/entry-labels";
 import { PluginUiCard, showsPluginUiCard } from "./PluginUiCard";
 import { useI18n } from "@/hooks/useI18n";
+import { useEveryday } from "@/hooks/useEveryday";
 import { phaseLabel } from "@/lib/chat-phase-label";
 import { useAgentSession, type AgentEndInfo, type NewSessionChoices } from "@/hooks/useAgentSession";
 import { transcriptTailStart } from "@/lib/transcript-tail";
@@ -360,6 +361,7 @@ const noop = () => {};
 export const ChatWindow = memo(ChatWindowView);
 function ChatWindowView({ session, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, projectKey, newSessionContextBar, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd, onSessionEnded, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, panel = false, mobileMinimapOpen = false, onMobileMinimapClose, onSideSession, modelsRefreshKey, chatInputRef, onToolbarFeed, onLongLivedUiFeed, onSessionStatsPanelOpen, onOpenSettings, onOpenFile, onFilesUploaded, onOpenSubagent, quoteSelectionEnabled = false, initialPrompt, onInitialPromptConsumed, soundEnabled = true, onSoundToggle, playDoneSound = () => {}, unlockAudio, holdAudio }: Props) {
   const { t } = useI18n();
+  const everyday = useEveryday();
   const isMobile = useIsMobile();
   const completionNotificationsEnabled = !isHiddenRelation(session?.relation);
 
@@ -455,6 +457,7 @@ function ChatWindowView({ session, searchTarget, onSearchTargetHandled, initialS
     handleToolPresetChange, handleThinkingLevelChange, handleSetDefaultModel, handleSetDefaultThinkingLevel, loadSlashCommands, requestArgumentCompletions, loadAllModels,
     loadContext, activeLeafId,
   } = useAgentSession({
+    newSessionToolFallback: everyday && !panel ? "full" : undefined,
     session, sessionRunning, newSessionCwd, newSessionDraftKey, projectKey, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd: wrappedOnAgentEnd, onSessionEnded, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, onSideSession,
     modelsRefreshKey, chatInputRef, onSessionStatsPanelOpen, onOpenSettings, t,
     ...toolbarReports,
@@ -1482,7 +1485,8 @@ function ChatWindowView({ session, searchTarget, onSearchTargetHandled, initialS
           <ExtensionStatusBar
             statuses={extensionStatuses}
             widgets={extensionWidgets}
-            footer={extensionFooter}
+            // A blank custom footer keeps command buttons without restoring the status text.
+            footer={everyday && extensionFooter ? [] : extensionFooter}
             onFooterResize={resizeExtensionFooter}
             onCommand={handleSend}
             commandsDisabled={sessionBusy}

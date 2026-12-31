@@ -50,7 +50,7 @@
 "remote.tooShort" = "The password needs at least %@ characters.";
 "remote.mismatch" = "The two passwords differ.";
 "update.downloadMenu" = "Download Pi Web %@…";
-"update.downloadDetail" = "Download the new version, quit Pi Web, then extract the zip over your Pi Web folder.";
+"update.downloadDetail" = "After downloading, quit Pi Web and run the installer. Use your existing Pi Web folder to upgrade.";
 "update.download" = "Download";
 "phone.menu" = "Phone Access from Anywhere (Beta)";
 "phone.setup" = "Connect a Phone…";

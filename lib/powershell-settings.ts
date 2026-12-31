@@ -13,9 +13,11 @@ export function isPowerShellToolEnabled(
   defaultTools: readonly string[] | undefined,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  return platform === "win32"
-    && defaultTools?.includes("powershell") === true
-    && !defaultTools.includes("bash");
+  if (platform !== "win32") return false;
+  // The standalone launcher targets stock Windows, which ships PowerShell.
+  // Respect explicit tool lists (including no shell), and keep CLI defaults.
+  if (defaultTools === undefined) return process.env.PI_WEB_WINDOWS_APP === "1";
+  return defaultTools.includes("powershell") && !defaultTools.includes("bash");
 }
 
 export function replaceShellTool(

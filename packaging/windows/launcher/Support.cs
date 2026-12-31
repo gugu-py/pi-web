@@ -258,7 +258,7 @@ namespace PiWeb
         }
     }
 
-    /// What the release's file for this app says of its zip, as
+    /// What the release's file for this app says of its installer, as
     /// packaging/update-feed.mjs writes it.
     [DataContract]
     sealed class AvailableUpdate
@@ -273,7 +273,7 @@ namespace PiWeb
     {
         /// Set PI_WEB_UPDATE_URL to try it against a local copy of the feed.
         readonly string feed = Environment.GetEnvironmentVariable("PI_WEB_UPDATE_URL")
-            ?? "https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-windows-" + Arch + ".json";
+            ?? TrayApp.ReleasesUrl + "/latest/download/Pi-Web-windows-" + Arch + ".json";
         static readonly HttpClient Http = CreateClient();
 
         public AvailableUpdate Available { get; private set; }

@@ -2,10 +2,10 @@
 
 This repo publishes five artifacts for each release:
 
-- npm package: `@agegr/pi-web`, published by GitHub Actions (`.github/workflows/publish.yml`) when a `v*` tag is pushed
+- Every matching `v*` tag: `.github/workflows/publish.yml` builds `pi-web-<version>.tgz`, checks installation with npm and pnpm, and attaches it and `.tgz.sha256` to the GitHub Release. Only the upstream repository publishes `@agegr/pi-web` to the npm registry. On `gugu-py/pi-web` skip the upstream npm steps and use the fork's repository when running `gh` commands.
 - Docker image: `ghcr.io/agegr/pi-web`, tagged `<version>`, `<major>.<minor>` and `latest`, published by the same workflow on the same tag (see [docker.md](./docker.md))
 - macOS app: `Pi-Web-macos-arm64.zip` and `Pi-Web-macos-x64.zip`, built by `.github/workflows/macos-app.yml` on the same tag and attached to the GitHub Release (see [packaging/macos/build-app.sh](../packaging/macos/build-app.sh))
-- Windows app: `Pi-Web-windows-x64.zip` and `Pi-Web-windows-arm64.zip`, built and started once by `.github/workflows/windows-app.yml` on the same tag and attached to the GitHub Release (see [packaging/windows/build-app.sh](../packaging/windows/build-app.sh))
+- Windows app: `.github/workflows/windows-app.yml` builds `Pi-Web-windows-{x64,arm64}.exe` and portable zips. Each Windows `.json` feed must describe the **EXE**, not the zip. Check that the x64 install, upgrade, startup and uninstall test passed before publishing.
 - GitHub Release: `agegr/pi-web`
 
 Use this checklist from a clean `main` checkout.
@@ -93,7 +93,7 @@ Push the release tag by name. Do not use `git push --tags`: the local checkout h
 
 The tag starts the Release workflow (`publish.yml`). Its `check-tag` job fails the run at once if the tag is not `v` + the `package.json` version; after it, two jobs run side by side:
 
-- `npm` runs `npm ci`, `npm run build` and `npm publish --access public`. It takes about three minutes.
+- `package` runs `npm ci`, builds and tests the tarball. `tarball` uploads it to the GitHub Release. Upstream only: `npm` publishes that same tarball with Trusted Publishing.
 - `container` builds `linux/amd64` and `linux/arm64` images and pushes them to GHCR. The arm64 half runs under QEMU: the v0.14.1 build took 33 minutes of its 45-minute timeout.
 
 The same tag starts the macOS App workflow (`macos-app.yml`). It builds the app for both architectures from the tagged commit, five to ten minutes, and attaches the two zips to the tag's GitHub Release. When the release does not exist yet it creates it as a draft, which step 5 publishes. The Windows App workflow (`windows-app.yml`) does the same for the two Windows zips, and also starts the x64 app on the runner and checks it; it takes about fifteen minutes. Whichever of the two gets there first creates the draft, and the other attaches to it. With each zip goes a small `.json` of the same name: its version, URL and sha256, which the installed apps read to find the update (`packaging/update-feed.mjs`). A zip replaced by hand needs its `.json` replaced too, or the Mac app refuses the download.
@@ -216,7 +216,7 @@ Prepared from commits in `v<previous>..v<version>`.
 
 ## 5. Create or Update the GitHub Release
 
-The macOS App or Windows App workflow has normally created the release already, as a draft holding the app zips. Wait until both runs have succeeded and the draft lists all four zips, each with its `.json`:
+The package and desktop app workflows share a draft. Wait for all three runs and verify the `.tgz`, `.tgz.sha256`, both Windows `.exe` installers, four zips and four update feeds before publishing:
 
 ```bash
 gh release view v<version> --repo agegr/pi-web --json isDraft,assets -q '{draft: .isDraft, assets: [.assets[].name]}'

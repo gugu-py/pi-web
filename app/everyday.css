@@ -1,0 +1,218 @@
+/* Everyday changes hierarchy, never the active theme's palette. */
+[data-interface="everyday"] {
+  --top-bar-height: 44px;
+}
+
+[data-interface="everyday"] .sidebar-brand:not(.is-version) {
+  font-family: var(--font-ui);
+  letter-spacing: -.025em;
+}
+
+.everyday-new-project {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: none;
+  min-height: max(42px, var(--row-height));
+  margin: 12px 10px 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-selected);
+  color: var(--text);
+  font: 600 14px/1.35 var(--font-ui);
+  cursor: pointer;
+}
+
+.everyday-new-project span { overflow-wrap: anywhere; }
+.everyday-new-project svg { flex: none; }
+
+/* Reserve the plus at the row's end. The menu uses the same clipped (but
+   still keyboard-reachable) layout as the default sidebar until needed. */
+[data-interface="everyday"] .session-tree-group:not(.session-tree-archive-group) .session-tree-group-actions {
+  position: static;
+  clip-path: none;
+}
+
+[data-interface="everyday"] .session-tree-group-action:first-child:not(:only-child) {
+  order: 1;
+  margin-right: -2px;
+  border-radius: 50%;
+  color: var(--text-muted);
+}
+
+[data-interface="everyday"] .session-tree-group-action:first-child:not(:only-child) svg {
+  width: 19px;
+  height: 19px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+[data-interface="everyday"] .session-tree-group-actions .session-tree-group-action + button {
+  margin-right: 0;
+}
+
+@media (hover: hover) {
+  [data-interface="everyday"] .session-tree:not(.is-mobile) .session-tree-group:not(:hover, :focus-within, .is-active) .session-tree-group-action + button {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+[data-interface="everyday"] .session-tree-group-toggle {
+  font-size: 13px;
+  gap: 5px;
+}
+
+.everyday-folder {
+  display: flex;
+  flex: none;
+  color: var(--text-dim);
+}
+
+.everyday-folder svg { fill: currentColor; }
+
+[data-interface="everyday"] .session-tree-session {
+  padding-left: 27px;
+  border-radius: 8px;
+}
+
+[data-interface="everyday"] .session-tree-title { font-size: 13px; }
+[data-interface="everyday"] .session-tree-session:not(.is-selected, .is-archived, :hover, :focus-within) .session-tree-title {
+  color: var(--text-muted);
+}
+
+[data-interface="everyday"] .session-tree-session.is-selected .session-tree-title {
+  font-weight: 600;
+}
+
+[data-interface="everyday"] .session-tree-session.is-selected:not(.is-confirming, .is-renaming)::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+[data-interface="everyday"] .is-files-collapsed .sidebar-files-keys { display: none; }
+[data-interface="everyday"] .sidebar-files-section-label {
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: 12px;
+}
+
+/* Limit color changes to controls, not their surrounding panels, status
+   indicators, code, or conversation. Keep foreground/background pairs. */
+.session-tree-group:is(:hover, :focus-within, .is-active) .everyday-folder,
+[data-interface="everyday"] :is(.sidebar-search-toggle, .sidebar-tool-button, .everyday-more, .everyday-advanced):not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--accent);
+}
+
+.everyday-new-project:is(:hover, :focus-visible, :active),
+[data-interface="everyday"] .session-tree .session-tree-group-action:first-child:not(:only-child):is(:hover, :focus-visible, :active) {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-interface="everyday"] :is(.everyday-new-project, .everyday-folder, .session-tree-group-action, .everyday-more, .everyday-advanced) {
+    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  }
+}
+
+/* Toolbar and composer use the existing panels, menus and keyboard behavior. */
+.everyday-advanced,
+.everyday-more {
+  display: grid;
+  position: relative;
+  place-items: center;
+  height: var(--top-bar-height);
+  width: var(--top-bar-height);
+  flex: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.top-bar-actions .everyday-advanced { margin-left: auto; }
+
+.everyday-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 10px;
+  line-height: 15px;
+  height: 100%;
+}
+.everyday-usage strong { color: var(--text); font-weight: 600; }
+.everyday-thinking { max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 380px) {
+  [data-interface="everyday"] [data-mobile-toolbar] { --top-bar-height: 36px; }
+  [data-interface="everyday"] [data-mobile-toolbar] > button { align-self: center; }
+}
+
+.everyday-more { border-radius: 9px; order: 1; }
+@media (min-width: 641px) {
+  .everyday-more { width: 32px; height: 32px; }
+}
+
+:is(.everyday-advanced, .everyday-more):hover { background: var(--bg-hover); }
+:is(.everyday-advanced, .everyday-more)[aria-expanded="true"] { background: var(--bg-selected); }
+
+[data-interface="everyday"] .new-session-brand-text,
+[data-interface="everyday"] .new-session-meta {
+  font-family: var(--font-ui);
+}
+
+[data-interface="everyday"] button[data-access] {
+  --access-bg: var(--bg-panel);
+  max-width: 168px;
+}
+
+[data-interface="everyday"] button[data-access] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-interface="everyday"] button[data-access="read-only"]:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  --access-bg: var(--bg-selected);
+  --text-muted: var(--accent);
+}
+
+[data-interface="everyday"] button[data-access="full"] {
+  --text-muted: var(--warning);
+}
+
+.everyday-access-option {
+  display: block;
+  width: min(216px, 100vw - 100px);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: normal;
+  color: var(--text);
+}
+
+.everyday-access-option small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  [data-interface="everyday"] button[data-access] { max-width: min(28vw, 128px); }
+  .everyday-thinking { max-width: 48px; }
+}
+@media (max-width: 380px) {
+  .everyday-thinking { display: none; }
+}

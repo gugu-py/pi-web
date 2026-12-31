@@ -6,15 +6,15 @@ Windows 版 Pi Web 会启动 Pi Web 服务，并在浏览器中打开 Pi Web。
 
 ## 安装
 
-1. 下载适合你的电脑的 zip：
-   - [x64（大多数电脑）](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-windows-x64.zip)
-   - [Arm64（骁龙等 Arm 电脑）](https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-windows-arm64.zip)
+使用 Windows 10 1903 或更新版本，或 Windows 11。安装包自带运行环境，不需要预装 Node.js、npm、Git、Bash 或 .NET SDK。
+
+1. 下载一个安装程序：
+   - [x64（大多数电脑）](https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-windows-x64.exe)
+   - [Arm64（骁龙等 Arm 电脑）](https://github.com/gugu-py/pi-web/releases/latest/download/Pi-Web-windows-arm64.exe)
 
    不确定是哪种？打开 设置 → 系统 → 系统信息：**系统类型**会写明 x64 或 ARM。
-2. 右键点击 zip → **全部解压缩…**，解压到一个长期保留的文件夹，例如你的用户文件夹。不要放在 Program Files 下：Pi Web 需要在自己的文件夹里写入文件。zip 里有几千个小文件，Windows 自带的解压要花几分钟；装了 [7-Zip](https://www.7-zip.org/) 的话用它解压会快很多。
-3. 打开 **Pi Web** 文件夹，运行 **Pi Web.exe**。想从开始菜单启动，可以右键点击它 → **固定到“开始”屏幕**。
-
-需要 Windows 10 或 11。
+2. 双击下载的 `.exe`，保留默认位置或选择自己可写的文件夹，点击**安装**。不需要打开命令行。
+3. 安装完成后自动打开浏览器。首次使用按页面提示连接模型服务。以后从桌面或开始菜单打开 **Pi Web**。
 
 ## 第一次打开
 
@@ -22,7 +22,7 @@ Windows 版 Pi Web 会启动 Pi Web 服务，并在浏览器中打开 Pi Web。
 
 ## Shell 命令
 
-pi 通过 Bash 执行命令，而 Windows 自带的系统里没有 Bash。可以安装 [Git for Windows](https://git-scm.com/download/win)（它带有 Git Bash），或者在 Pi Web 的 设置 → 常规 中打开**使用 PowerShell 替代 Bash**。
+未配置工具时，桌面版默认使用 Windows 自带的 PowerShell，已有工具设置不变。普通对话不需要 Git。仅在操作 Git 仓库等需要特定工具的任务中，才需要相应软件。
 
 ## 使用
 
@@ -69,15 +69,15 @@ iPhone 用的是 App Store 里的 [EasyTier](https://apps.apple.com/app/easytier
 
 ## 更新
 
-有新版本发布时，托盘图标上会出现一个红点，菜单里的**检查更新…**会变成**下载 Pi Web <版本>…**。打开一次菜单红点就会消失，这一项会一直留到你更新为止。选择下载会在浏览器中下载新的 zip。然后退出 Pi Web，把 zip 解压覆盖到原来的 Pi Web 文件夹：Windows 会锁住正在运行的程序的文件，所以应用不会自己替换自己。
+有新版本发布时，托盘图标上会出现一个红点，菜单里的**检查更新…**会变成**下载 Pi Web <版本>…**。打开一次菜单红点就会消失，这一项会一直留到你更新为止。下载后，从托盘菜单退出 Pi Web，再运行新安装程序。升级时使用原安装目录。
 
-Pi Web 启动时会检查一次新版本，之后每天检查一次；想马上检查，就选**检查更新…**。它上面的版本号会打开[发布页面](https://github.com/agegr/pi-web/releases)，可以查看每个版本的更新内容。
+Pi Web 启动时会检查一次新版本，之后每天检查一次；想马上检查，就选**检查更新…**。它上面的版本号会打开[发布页面](https://github.com/gugu-py/pi-web/releases)，可以查看每个版本的更新内容。
 
 ## 文件
 
 | 路径 | 内容 |
 | --- | --- |
-| 你解压出来的 `Pi Web` 文件夹 | 应用本身，以及它的 Node.js 和 Pi Web |
+| 安装目录（默认 `%LOCALAPPDATA%\Programs\Pi Web`） | 应用本身，以及它的 Node.js 和 Pi Web |
 | `%LOCALAPPDATA%\Pi Web\remote-access-password` | 其他设备访问用的密码（加密保存，设置过才有） |
 | `%LOCALAPPDATA%\Pi Web\phone-access.json` | 手机远程访问的网络密钥（开启过才有） |
 | `HKEY_CURRENT_USER\Software\Pi Web` | 应用的开关设置 |
@@ -85,8 +85,8 @@ Pi Web 启动时会检查一次新版本，之后每天检查一次；想马上�
 | `%LOCALAPPDATA%\Pi Web\Logs\phone-access.log` | 最近一次运行的手机远程访问日志 |
 | `%USERPROFILE%\.pi\agent\` | pi 的数据，与命令行共用 |
 
-卸载：如果开启了**登录时启动**，先把它关掉；然后退出 Pi Web，删除 `Pi Web` 文件夹（用 Shift+Delete 跳过回收站，删除几千个文件会快很多）、`%LOCALAPPDATA%\Pi Web` 和注册表项 `HKEY_CURRENT_USER\Software\Pi Web`。除非也想删除 pi 的数据，否则保留 `%USERPROFILE%\.pi\agent`。
+卸载：从托盘退出 Pi Web，在 Windows 设置 → 应用中卸载 **Pi Web**。默认保留会话、设置、项目及登录信息。
 
 ## 构建
 
-`packaging/windows/build-app.sh` 构建 zip（启动器需要 .NET SDK 和 Visual Studio C++ 工具）；`.github/workflows/windows-app.yml` 在每次发布时运行它，并实际启动结果进行检查。可用选项见脚本开头的说明。
+仅构建机器需要 .NET SDK、Visual Studio C++ 工具和 Inno Setup 6.3+。`packaging/windows/build-app.sh` 生成安装程序和便携 ZIP。`.github/workflows/windows-app.yml` 在每次发布时构建并检查安装、升级、启动及卸载。
