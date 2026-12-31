@@ -17,10 +17,11 @@
   min-height: max(42px, var(--row-height));
   margin: 12px 10px 8px;
   padding: 6px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--accent);
   border-radius: 10px;
-  background: var(--bg-selected);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 25%, transparent);
   font: 600 14px/1.35 var(--font-ui);
   cursor: pointer;
 }
@@ -84,6 +85,10 @@
   color: var(--text-muted);
 }
 
+[data-interface="everyday"] .session-tree-session.is-selected:not(.is-confirming) {
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-panel));
+}
+
 [data-interface="everyday"] .session-tree-session.is-selected .session-tree-title {
   font-weight: 600;
 }
@@ -91,10 +96,12 @@
 [data-interface="everyday"] .session-tree-session.is-selected:not(.is-confirming, .is-renaming)::before {
   content: "";
   position: absolute;
-  left: 11px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
+  left: 10px;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  margin-top: -7px;
+  border-radius: 999px;
   background: var(--accent);
 }
 
@@ -107,12 +114,23 @@
 
 /* Limit color changes to controls, not their surrounding panels, status
    indicators, code, or conversation. Keep foreground/background pairs. */
+[data-interface="everyday"] .session-tree-group.is-current .everyday-folder,
 .session-tree-group:is(:hover, :focus-within, .is-active) .everyday-folder,
 [data-interface="everyday"] :is(.sidebar-search-toggle, .sidebar-tool-button, .everyday-more, .everyday-advanced):not(:disabled):is(:hover, :focus-visible, [aria-expanded="true"]) {
   color: var(--accent);
 }
 
-.everyday-new-project:is(:hover, :focus-visible, :active),
+.everyday-new-project:is(:hover, :active) {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+  color: var(--accent-contrast);
+}
+
+.everyday-new-project:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 [data-interface="everyday"] .session-tree .session-tree-group-action:first-child:not(:only-child):is(:hover, :focus-visible, :active) {
   background-color: var(--accent);
   border-color: var(--accent);
@@ -121,7 +139,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   [data-interface="everyday"] :is(.everyday-new-project, .everyday-folder, .session-tree-group-action, .everyday-more, .everyday-advanced) {
-    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
   }
 }
 
@@ -182,8 +200,13 @@
   text-overflow: ellipsis;
 }
 
+[data-interface="everyday"] button[data-access="read-only"] {
+  --access-bg: color-mix(in srgb, var(--accent) 10%, var(--bg-panel));
+  --text-muted: var(--accent);
+}
+
 [data-interface="everyday"] button[data-access="read-only"]:is(:hover, :focus-visible, [aria-expanded="true"]) {
-  --access-bg: var(--bg-selected);
+  --access-bg: color-mix(in srgb, var(--accent) 14%, var(--bg-panel));
   --text-muted: var(--accent);
 }
 
@@ -215,4 +238,11 @@
 }
 @media (max-width: 380px) {
   .everyday-thinking { display: none; }
+}
+
+/* The composer card takes the accent only while it holds keyboard focus. */
+[data-interface="everyday"] .everyday-composer:focus-within {
+  --composer-border: color-mix(in srgb, var(--accent) 48%, var(--border));
+  --composer-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent),
+    0 8px 24px -12px rgba(15, 23, 42, 0.10);
 }

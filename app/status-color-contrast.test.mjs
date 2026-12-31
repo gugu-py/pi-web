@@ -126,6 +126,31 @@ for (const theme of [...LIGHT_THEMES, ...DARK_THEMES]) {
   });
 }
 
+// Everyday's selected row is a 10% accent tint over the panel. Its title, muted
+// text and meta must stay AA on that fill in every theme too.
+const everydayCss = readFileSync(new URL("./everyday.css", import.meta.url), "utf8");
+const everydaySelectedMix = /\.session-tree-session\.is-selected[^\{]*\{[^}]*background:\s*color-mix\(in srgb,\s*var\(--accent\)\s+([\d.]+)%,\s*var\(--bg-panel\)\)/.exec(everydayCss);
+test("Everyday's selected row defines a tint over the panel", () => {
+  assert.ok(everydaySelectedMix, "selected-row color-mix(in srgb, var(--accent) N%, var(--bg-panel))");
+});
+for (const theme of [...LIGHT_THEMES, ...DARK_THEMES]) {
+  test(`${theme}: Everyday's selected row tint meets WCAG AA`, () => {
+    const weight = Number(everydaySelectedMix[1]) / 100;
+    const variables = themeVariables(theme);
+    const resolve = (name) => {
+      const reference = /^var\(--([\w-]+)\)$/.exec(variables[name]);
+      return reference ? resolve(reference[1]) : parseColor(variables[name]).rgb;
+    };
+    const accent = resolve("accent");
+    const panel = resolve("bg-panel");
+    const fill = accent.map((channel, index) => channel * weight + panel[index] * (1 - weight));
+    for (const text of ["text", "text-muted", "text-dim"]) {
+      const ratio = contrast(resolve(text), fill);
+      assert.ok(ratio >= 4.5, `--${text} on Everyday's selected tint: ${ratio.toFixed(2)}:1`);
+    }
+  });
+}
+
 // The tokens only help where they are used: status text, an icon's stroke and a border take
 // them, never a literal red, amber or green, which reads on one background and not another
 // (a light green on white is 1.7:1). Backgrounds keep their own colors: white text sits on a
