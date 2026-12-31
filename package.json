@@ -48,7 +48,11 @@
     "test:terminal": "node e2e/terminal.mjs",
     "test:e2e": "node e2e/run.mjs",
     "test": "node --experimental-strip-types --test \"app/**/*.test.mjs\" \"components/**/*.test.mjs\" \"hooks/**/*.test.mjs\" \"lib/**/*.test.mjs\" \"packaging/**/*.test.mjs\" \"public/**/*.test.mjs\" \"site/**/*.test.mjs\"",
-    "release": "npm version patch -m \"Release v%s\""
+    "check": "npm run lint && tsc --noEmit && npm test",
+    "pack:local": "node scripts/release/run.mjs pack",
+    "release:dry": "node scripts/release/run.mjs dry",
+    "release:retry": "node scripts/release/run.mjs retry",
+    "release": "node scripts/release/run.mjs release"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.12.0",

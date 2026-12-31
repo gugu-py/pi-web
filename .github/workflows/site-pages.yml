@@ -2,25 +2,9 @@ name: Site
 
 # Publishes the home page in site/ and the static Pi Web demo in demo/ to
 # GitHub Pages: the home page at the root, the demo under demo/. The home
-# page's 3D scene (site/scene/) is built here too. main deploys them when any of
-# those or package.json changes: a release bumps the version the
-# demo reports, so each release redeploys it. (The github-pages environment
-# accepts main only, so a release tag cannot deploy it.) Pull requests that
-# touch them only build them.
+# page's 3D scene (site/scene/) is built here too. Dispatch from main.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "site/**"
-      - "demo/**"
-      - "package.json"
-      - ".github/workflows/site-pages.yml"
-  pull_request:
-    paths:
-      - "site/**"
-      - "demo/**"
-      - ".github/workflows/site-pages.yml"
   workflow_dispatch:
 
 permissions:

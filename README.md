@@ -111,7 +111,7 @@ In a browser without shared workers (some on Android), many open chats, terminal
 
 ### Docker
 
-Each release publishes an image to `ghcr.io/agegr/pi-web`. See [Running Pi Web in Docker](./docs/docker.md).
+Build this fork locally with `docker compose build`. See [Running Pi Web in Docker](./docs/docker.md).
 
 ### HTTP Proxy
 
@@ -161,16 +161,15 @@ npm run dev
 The development server runs at [http://127.0.0.1:30141](http://127.0.0.1:30141). Run the common checks with:
 
 ```bash
-npm test
-node_modules/.bin/tsc --noEmit
-npm run lint
+npm run check     # lint, typecheck and unit tests
+npm run pack:local # build and smoke-test committed HEAD in isolation
 ```
 
 `npm run build` replaces the production build in `.next/`. Do not run it in a checkout whose `npm start` server is running.
 
 Before starting on a feature, read [Contributing](./CONTRIBUTING.md) for what is in scope and the pull request checklist.
 
-Contributor guides: [Internationalization](./docs/i18n.md) and [Release process](./docs/release.md).
+GitHub Actions is disabled on this fork. Preview with `npm run release:dry -- patch`; `npm run release -- patch` **pushes main and a tag and publishes a GitHub Release**. See [Local builds](./docs/LOCAL_BUILD.md), [Release process](./docs/release.md) and [Internationalization](./docs/i18n.md).
 
 ## Repository Layout
 

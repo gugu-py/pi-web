@@ -6,7 +6,7 @@
 npm run dev   # port 30141
 ```
 
-Typecheck: `node_modules/.bin/tsc --noEmit` · Lint: `npm run lint` · Tests: `npm test`
+Local checks: `npm run check` (lint, typecheck, unit tests). GitHub Actions is disabled on this fork. Before packaging, releasing, retrying uploads or merging upstream workflow changes, read [docs/release.md](docs/release.md).
 
 - **Tests**: unit tests run on Node 22.19+ (CI uses 22.19.0). E2E also needs the matching Playwright Chromium: `npx playwright install chromium`.
 
@@ -20,7 +20,7 @@ Typecheck: `node_modules/.bin/tsc --noEmit` · Lint: `npm run lint` · Tests: `n
 ## Principles
 
 - **`demo/` is frozen** since November 2026: it has its own copies of the UI files, no longer synced with the app. Leave it alone unless a task is about the demo itself.
-- **`site/` is the home page**: static files, plus a scene in `site/scene/` with its own build. `.github/workflows/site-pages.yml` publishes it, with the demo under `demo/`.
+- **`site/` is the home page**: static files, plus a scene in `site/scene/` with its own build. `.github/workflows/site-pages.yml` is the manual deployment reference, with the demo under `demo/`.
 - **Product scope**: a light web wrapper around pi, not an IDE or a platform of its own. Before adding a feature, check the out-of-scope list in [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Extension compatibility**: extensions written for the pi CLI must behave the same here. Fix display problems in the web client; never add pi-web-only options or fields to the extension API (`ctx.ui.*` options, `extension_ui_request`). Web cards are the one exception ([CONTRIBUTING.md](CONTRIBUTING.md), [ADR 0008](docs/adr/0008-web-plugins.md)). pi's TUI (`node_modules/@earendil-works/pi-tui`) is the reference for what an extension asking for something means.
 - **Bug fixes**: fix a bug at its cause, reasoning from first principles and established best practice. Do not patch over the symptom.

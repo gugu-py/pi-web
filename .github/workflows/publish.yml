@@ -1,13 +1,12 @@
 name: Release
 
-# Every v* tag gets an installable tarball. Registry publishing is separate.
+# Manual reference only. Dispatch on a version tag, not a branch.
 # npm uses Trusted Publishing (OIDC): no npm token. The package's Trusted
 # Publisher on npmjs.com names this repository and this file (publish.yml), so
 # keep its name.
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,6 +17,7 @@ concurrency:
 
 jobs:
   check-tag:
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

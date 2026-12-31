@@ -5,25 +5,10 @@ name: macOS App
 # each with the file the installed app's update check reads
 # (packaging/update-feed.mjs). The release is created as a draft when it does
 # not exist yet, so the app's updater (which reads releases/latest) sees a
-# version only once the maintainer publishes it with its notes
-# (docs/release.md, step 5).
-# Pull requests that touch the app, and manual runs, only build the zips as
-# workflow artifacts.
+# version only once the maintainer publishes it with its notes.
+# Dispatch on a tag to attach assets; branches only build artifacts.
 
 on:
-  push:
-    tags: ["v*"]
-  pull_request:
-    paths:
-      - "packaging/macos/**"
-      - "packaging/locales/**"
-      - "packaging/easytier/**"
-      - "packaging/phone-access/**"
-      - "packaging/node-version"
-      - "packaging/exit-with-app.cjs"
-      - "packaging/slim-next.mjs"
-      - "packaging/update-feed.mjs"
-      - ".github/workflows/macos-app.yml"
   workflow_dispatch:
 
 permissions:
@@ -86,7 +71,7 @@ jobs:
   release:
     # A pushed tag only: a manual run on a tag builds, and must not replace
     # the zips a published release already serves.
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

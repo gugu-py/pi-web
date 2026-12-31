@@ -3,25 +3,10 @@ name: Windows App
 # Builds Pi Web for Windows (packaging/windows) for x64 and arm64 from the
 # tagged commit's own build, tests the x64 installation on the runner, and
 # attaches the installers, portable zips and update feeds to the tag's
-# GitHub Release, which it creates as a draft when missing (docs/release.md,
-# step 5), as the macOS App workflow does.
-# Pull requests that touch the app, and manual runs, only build workflow
-# artifacts.
+# GitHub Release, which it creates as a draft when missing.
+# Dispatch on a tag to attach assets; branches only build artifacts.
 
 on:
-  push:
-    tags: ["v*"]
-  pull_request:
-    paths:
-      - "packaging/windows/**"
-      - "packaging/locales/**"
-      - "packaging/easytier/**"
-      - "packaging/phone-access/**"
-      - "packaging/node-version"
-      - "packaging/exit-with-app.cjs"
-      - "packaging/slim-next.mjs"
-      - "packaging/update-feed.mjs"
-      - ".github/workflows/windows-app.yml"
   workflow_dispatch:
 
 permissions:
@@ -287,7 +272,7 @@ jobs:
   release:
     # A pushed tag only: a manual run on a tag builds, and must not replace
     # the zips a published release already serves.
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

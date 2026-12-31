@@ -1,5 +1,7 @@
 # Contributing to Pi Web
 
+This fork runs no remote CI. Run `npm run check` locally before pushing. For packaging changes, also [test the local build](docs/LOCAL_BUILD.md). Maintainers: see [releasing](docs/release.md).
+
 [中文](./docs/CONTRIBUTING.zh-CN.md)
 
 Pi Web is a light web front end for the [pi coding agent](https://github.com/earendil-works/pi). It reads and writes the same agent directory as the pi CLI and runs sessions through pi's SDK. Most declined pull requests are well built but fall outside that scope, so please read this page before starting on a feature.

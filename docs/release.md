@@ -1,351 +1,51 @@
-# Release Checklist
+# Local releases for gugu-py/pi-web
 
-This repo publishes five artifacts for each release:
+GitHub hosts the source and artifacts. Builds run locally. No npm publication, Docker push, desktop build or Pages deployment happens on a tag push.
 
-- Every matching `v*` tag: `.github/workflows/publish.yml` builds `pi-web-<version>.tgz`, checks installation with npm and pnpm, and attaches it and `.tgz.sha256` to the GitHub Release. Only the upstream repository publishes `@agegr/pi-web` to the npm registry. On `gugu-py/pi-web` skip the upstream npm steps and use the fork's repository when running `gh` commands.
-- Docker image: `ghcr.io/agegr/pi-web`, tagged `<version>`, `<major>.<minor>` and `latest`, published by the same workflow on the same tag (see [docker.md](./docker.md))
-- macOS app: `Pi-Web-macos-arm64.zip` and `Pi-Web-macos-x64.zip`, built by `.github/workflows/macos-app.yml` on the same tag and attached to the GitHub Release (see [packaging/macos/build-app.sh](../packaging/macos/build-app.sh))
-- Windows app: `.github/workflows/windows-app.yml` builds `Pi-Web-windows-{x64,arm64}.exe` and portable zips. Each Windows `.json` feed must describe the **EXE**, not the zip. Check that the x64 install, upgrade, startup and uninstall test passed before publishing.
-- GitHub Release: `agegr/pi-web`
+## First release
 
-## Fork releases (`gugu-py/pi-web`)
+Use a clean `main` checkout with [local build prerequisites](LOCAL_BUILD.md), `npm ci`, Git push access and a current GitHub CLI. Run `gh auth login --hostname github.com` if needed. Check `git remote get-url --push origin` points to `gugu-py/pi-web` on github.com (SSH or HTTPS).
 
-The checklist above describes upstream `agegr/pi-web`. On the `gugu-py/pi-web` fork:
-
-- **Repository and image:** use `--repo gugu-py/pi-web` for every `gh` command. The container image is `ghcr.io/gugu-py/pi-web` (`publish.yml` uses `github.repository`), tagged `<version>`, `<major>.<minor>` and `latest`.
-- **No npm publish:** the `npm` job is skipped. The tarball `pi-web-<version>.tgz` and its `.tgz.sha256` are distributed from the GitHub Release only. Skip Trusted Publishing setup and `npm view` checks; preflight checks `git ls-remote --tags origin v<version>` only.
-- **Finish old drafts first:** before bumping, run `gh release list --repo gugu-py/pi-web` and check any draft with `gh release view v<version> --repo gugu-py/pi-web --json isDraft,assets`. An earlier tag may still be a draft waiting for notes or a failed workflow rerun. Finish or intentionally skip it before releasing the next version.
-- **Release notes:** follow the fork format used by earlier `v0.27.x` releases: `## Pi Web v<version> · Everyday`, Chinese bullets, then Windows/macOS/Linux sections linking to `github.com/gugu-py/pi-web/releases/download/v<version>/...`, branch tarball install commands for npm/pnpm, and the tarball SHA-256. Do not paste the upstream bilingual notes or `npm install -g @agegr/pi-web@latest`.
-- **Expected workflow differences:** `site-pages.yml` fails on the fork because GitHub Pages is not configured; that failure is expected and does not block the release. A macOS App run cancelled with `The job was not acquired by Runner of type hosted` needs `gh run rerun <run-id> --failed`. A container push error (`blob unknown to registry`) is retried with `gh run rerun <run-id> --failed` as well.
-- **Publish and verify:** wait until the draft has the tarball, `.tgz.sha256`, both Windows `.exe`/`.zip`/`.json` and both macOS `.zip`/`.json`, then run `gh release edit v<version> --repo gugu-py/pi-web --draft=false --notes-file "$NOTES"`. Verify the fork download links return `302`, every update feed says `<version>` and points at `gugu-py/pi-web`, and the `ghcr.io/gugu-py/pi-web` tags `<version>`, `<major>.<minor>` and `latest` return `200`.
-
-Use this checklist from a clean `main` checkout.
-
-## 0. One-time Setup: npm Trusted Publishing
-
-The publish workflow authenticates to npm with Trusted Publishing (OIDC). No npm token exists anywhere, so nothing expires or needs rotating.
-
-On npmjs.com, open `@agegr/pi-web` → Settings → Trusted Publisher → GitHub Actions and enter:
-
-- Organization or user: `agegr`
-- Repository: `pi-web`
-- Workflow filename: `publish.yml`
-- Environment: leave empty
-- Permissions: `npm publish` only. The workflow publishes directly; `npm stage publish` (a staged version that waits for a maintainer's 2FA approval) is not used.
-
-Renaming the workflow file breaks publishing until this entry is updated. Settings → Publishing access is set to "Require two-factor authentication and disallow bypass 2fa tokens": Trusted Publishing is not a token and keeps working, and a manual `npm publish` still works with a 2FA prompt.
-
-## 1. Preflight
-
-```bash
+```sh
 git fetch origin
-git status --short --branch
-git log --oneline --decorate -5
-git rev-list --left-right --count main...origin/main
-gh auth status
-node -e "const p=require('./package.json'); console.log(p.version)"
-gh run list --branch main --workflow ci.yml --limit 1
+git status -sb
+git log --oneline origin/main..HEAD
+gh release list -R gugu-py/pi-web -L 5
+npm run release:dry -- patch
 ```
 
-Expected:
+Review any unfinished drafts and all unpushed commits: a release pushes **all of main**. Dry mode only previews the target and operations. SemVer `patch` on `0.28.1-beta.1` gives `0.28.1`, not `0.28.2`. Substitute `minor`, `major` or a higher exact version such as `0.28.1-beta.2`. Prerelease versions are marked as such on GitHub.
 
-- `git status` is clean: `npm version` refuses a dirty tree.
-- `main` and `origin/main` are aligned (`0	0`), and every commit meant for this release is on `origin/main`. A commit merged only locally has had no CI run: push `main` first and wait for CI.
-- GitHub is authenticated as an account that can push and create releases.
-- CI on the commit you are releasing passed. The publish workflow only builds; it does not lint or test.
+## Choose one command
 
-Nothing is built locally, so a running dev server on 30141 is safe, and a local `.next/server/route-cache/` cannot leak into the package: CI builds from a fresh checkout.
-
-Before bumping, confirm the next version is free (replace `<version>`):
-
-```bash
-npm view @agegr/pi-web@<version> version --registry https://registry.npmjs.org/   # expect E404
-git ls-remote --tags origin v<version>                                            # expect empty
+```sh
+npm run release -- patch --local-only  # test the next version; no Git or GitHub writes
+npm run release -- patch --draft       # push main + tag, upload, leave unpublished
+npm run release -- patch               # push main + tag, upload and publish
 ```
 
-## 2. Bump, Commit and Tag
+Use the `--` separator so npm passes flags to the release script. `--skip-checks` skips lint, separate typechecking and unit tests only. The isolated production build, clean installation, CLI version, build ID and checksum checks still run. Use `npm run pack:local` for a package without a bump.
 
-Patch release:
+After building successfully, a remote release commits `package.json` and `package-lock.json`, tags the commit and pushes both atomically. `dist/v<version>/` contains the tarball, SHA-256, generated notes and retry metadata. Keep it until verified. Local-only packages go under `dist/local/` so they cannot overwrite a pending upload.
 
-```bash
-npm run release
+## Review and publish a draft
+
+```sh
+tag=v0.28.1  # substitute your tag
+gh release view "$tag" -R gugu-py/pi-web --json isDraft,assets
+# Edit dist/$tag/release-notes.md, then:
+gh release edit "$tag" -R gugu-py/pi-web --notes-file "dist/$tag/release-notes.md" --draft=false --latest=false
 ```
 
-The release script runs:
+Tarball-only releases deliberately leave **Latest** on the last desktop release: installed apps fetch `/releases/latest/download/` feeds. Link directly to the versioned tarball. To promote a full stable desktop release, build [both platforms](LOCAL_BUILD.md), attach both architectures' Windows EXEs and ZIPs, macOS ZIPs and matching JSON feeds using `gh release upload`. Check `packaging/update-feed.mjs` and the manual workflow examples for feed generation. Windows feeds must describe EXEs, not ZIPs. Verify URLs, checksums and installers before choosing `--latest` instead.
 
-```bash
-npm version patch -m "Release v%s"
-```
+## Failures and recovery
 
-It bumps `package.json` and `package-lock.json`, commits them as `Release v<version>`, and creates the annotated tag `v<version>`. Nothing leaves your machine yet.
+- Before the commit: fix the error and rerun. If a Git hook rejected the commit, inspect `git diff` and `git diff --cached` and restore only the generated version changes before rerunning.
+- Push or upload failure: keep the release commit, tag and `dist/v<version>/` intact. Fix connectivity or authentication, then `npm run release:retry` on that same clean commit. It reuses the saved draft setting and checksums and will not overwrite a published release. If a tag failed to be created, first verify the saved commit and create the missing lightweight tag there.
+- If GitHub accepted a draft but the response was lost, inspect it on GitHub and finish manually. Do not delete or retag a published version. For a bad release, reinstall the previous tarball and release a new patch with the fix.
+- To verify, download the published `.tgz` and `.sha256` to an empty directory with `gh release download "$tag" -R gugu-py/pi-web -p '*.tgz*'` and run `sha256sum -c *.sha256`.
 
-For a minor (or major) release, name the bump yourself:
+## Keeping CI off
 
-```bash
-npm version minor -m "Release v%s"
-```
-
-Choosing the bump: look at `git log --oneline v<previous>..HEAD`. A batch of `feat:` commits (new UI, new commands, new settings) is a minor; only fixes and small adjustments is a patch. Decide before pushing, since a published version cannot be reused.
-
-Check the result before pushing:
-
-```bash
-git show --stat HEAD
-git tag --points-at HEAD
-```
-
-## 3. Push: CI Publishes to npm and GHCR
-
-```bash
-git push origin main v<version>
-```
-
-Push the release tag by name. Do not use `git push --tags`: the local checkout holds tags fetched from contributor forks that are not on origin, and `--tags` publishes them (it leaked a stray `v0.10.5`, on a commit that is on no branch, during the v0.11.0 release). If you ever need `--tags`, compare `git tag` with `git ls-remote --tags origin` first.
-
-The tag starts the Release workflow (`publish.yml`). Its `check-tag` job fails the run at once if the tag is not `v` + the `package.json` version; after it, two jobs run side by side:
-
-- `package` runs `npm ci`, builds and tests the tarball. `tarball` uploads it to the GitHub Release. Upstream only: `npm` publishes that same tarball with Trusted Publishing.
-- `container` builds `linux/amd64` and `linux/arm64` images and pushes them to GHCR. The arm64 half runs under QEMU: the v0.14.1 build took 33 minutes of its 45-minute timeout.
-
-The same tag starts the macOS App workflow (`macos-app.yml`). It builds the app for both architectures from the tagged commit, five to ten minutes, and attaches the two zips to the tag's GitHub Release. When the release does not exist yet it creates it as a draft, which step 5 publishes. The Windows App workflow (`windows-app.yml`) does the same for the two Windows zips, and also starts the x64 app on the runner and checks it; it takes about fifteen minutes. Whichever of the two gets there first creates the draft, and the other attaches to it. With each zip goes a small `.json` of the same name: its version, URL and sha256, which the installed apps read to find the update (`packaging/update-feed.mjs`). A zip replaced by hand needs its `.json` replaced too, or the Mac app refuses the download.
-
-Follow them:
-
-```bash
-gh run list --workflow publish.yml --limit 1
-gh run list --workflow macos-app.yml --limit 1
-gh run list --workflow windows-app.yml --limit 1
-gh run watch <run-id> --exit-status
-```
-
-The same push to `main` also redeploys the home page and the demo (`site-pages.yml`), since the release commit changes `package.json`.
-
-Notes:
-
-- `gh run watch` can return a non-zero exit while the run is still going (it did on the long container build). Check `gh run view <run-id>` before treating it as a failure.
-
-- A newly published version may take a few minutes to show up. `npm view @agegr/pi-web@<version> version` can return E404 and `npm view @agegr/pi-web version` can show the previous version even though the workflow log printed `+ @agegr/pi-web@<version>`. This is registry propagation, not a failed publish: do not re-run the workflow. Poll the registry until the version appears:
-
-```bash
-curl -s https://registry.npmjs.org/@agegr%2Fpi-web/<version> | head -c 80   # JSON once it exists, "version not found" before
-npm view @agegr/pi-web dist-tags --registry https://registry.npmjs.org/
-npm view @agegr/pi-web versions --json --registry https://registry.npmjs.org/
-```
-
-- The package carries a provenance statement linking it to the workflow run; the npm page shows it.
-
-If the workflow fails before `npm publish` succeeds, the version is still free:
-
-- A passing cause (npm or GitHub outage): `gh run rerun <run-id>`.
-- A code or config fix: land it on `main`, then move the tag to the fixed commit and push it again. This is safe only while npm does not have the version (check with the `curl` above):
-
-```bash
-git tag -d v<version>
-git push origin :refs/tags/v<version>
-git tag -a v<version> -m "Release v<version>"
-git push origin main v<version>
-```
-
-- An `ENEEDAUTH` or 404 on `npm publish` means the Trusted Publisher entry (step 0) does not match this repository and `publish.yml`.
-
-If the `container` job fails after npm has the version, the tag can no longer move. A passing cause: `gh run rerun <run-id> --failed`, which reruns that job only; image tags are overwritten, so a partial push does no harm. A rerun builds the tagged commit again, so a fix to the Dockerfile or the workflow reaches GHCR only with the next release.
-
-The same holds for the macOS App and Windows App runs: a passing cause is `gh run rerun <run-id> --failed`, and the upload uses `--clobber`, so a rerun replaces any zip already attached. A fix to `packaging/` reaches the apps only with the next release. Until both runs have attached their zips, leave the release a draft (step 5).
-
-### Pushed the tag too early
-
-If the tag went out before the release was ready (a commit still missing, say), cancel the Release run before `npm publish` runs, and the two app runs with it:
-
-```bash
-gh run cancel <run-id>                                                        # Release, macOS App and Windows App
-curl -s https://registry.npmjs.org/@agegr%2Fpi-web/<version> | head -c 80   # still "version not found"
-gh release view v<version> --repo agegr/pi-web --json isDraft,assets         # a draft one of the app runs may have created
-```
-
-Then either move the tag once the fix is on `main`, as above, or release the next patch instead. Moving the tag starts the app runs again, and they replace the zips on the same draft. Releasing the next patch instead leaves an unpublished `v<version>` tag on origin, as `v0.14.0` was: delete its draft (`gh release delete v<version> --repo agegr/pi-web --yes`, which keeps the tag), base the next release notes on the last version that was published, and say there that the skipped tag was never released.
-
-## 4. Generate Release Notes from Commits
-
-Use the previous release tag as the base.
-
-```bash
-git log --oneline --decorate v<previous>..v<version>
-git log --format='%h%x09%s%n%b' v<previous>..v<version>
-git diff --stat v<previous>..v<version>
-```
-
-Write the release notes from those commits, not from memory. Include both Chinese and English sections. Keep commit hashes or PR numbers next to each item when useful.
-
-- Check commands, flags and setting names against `README.md` and the code before writing them down.
-- Thank outside contributors by name: `git log --format='%h %an | %s' v<previous>..v<version>` lists authors, and the previous release's notes show the style.
-- Open with the install/upgrade command (`npm install -g @agegr/pi-web@latest`), as earlier releases did.
-- Write the notes to a file outside the repo (for example `NOTES=$(mktemp)`), or pass them through stdin as shown below. A `release-notes.md` in the repo root is an untracked file in the next release's `git status`.
-
-Suggested structure:
-
-```markdown
-## 中文
-
-基于 `v<previous>..v<version>` 的提交整理。
-
-### 新增
-
-- ...
-
-### 修复
-
-- ...
-
-### 改进
-
-- ...
-
-### 内部调整
-
-- 发布 npm 包 `@agegr/pi-web@<version>`、镜像 `ghcr.io/agegr/pi-web:<version>`，以及 Mac 和 Windows 桌面应用（见下方 Assets）。
-
-## English
-
-Prepared from commits in `v<previous>..v<version>`.
-
-### Added
-
-- ...
-
-### Fixed
-
-- ...
-
-### Improved
-
-- ...
-
-### Internal
-
-- Published npm package `@agegr/pi-web@<version>`, image `ghcr.io/agegr/pi-web:<version>`, and the Mac and Windows desktop apps (see Assets below).
-```
-
-## 5. Create or Update the GitHub Release
-
-The package and desktop app workflows share a draft. Wait for all three runs and verify the `.tgz`, `.tgz.sha256`, both Windows `.exe` installers, four zips and four update feeds before publishing:
-
-```bash
-gh release view v<version> --repo agegr/pi-web --json isDraft,assets -q '{draft: .isDraft, assets: [.assets[].name]}'
-```
-
-Then add the notes and publish it:
-
-```bash
-gh release edit v<version> \
-  --repo agegr/pi-web \
-  --draft=false \
-  --notes-file "$NOTES"
-```
-
-Publishing is what releases the apps: Pi Web.app and Pi Web.exe offer an update only once its version is the latest published release, so a draft can wait for its notes. It also moves the README's download links (`releases/latest/download/Pi-Web-<platform>-<arch>.zip`) to this release, so a release published without all four zips breaks those links until they are attached. The apps cannot check for updates while the latest release lacks their `.json`.
-
-If the workflow has not created it (it failed, or is still running), create the release yourself; the workflow attaches the zips to it when it gets there:
-
-```bash
-gh release create v<version> \
-  --repo agegr/pi-web \
-  --verify-tag \
-  --title "v<version>" \
-  --notes-file "$NOTES"
-```
-
-If the release is published and only the notes need updating:
-
-```bash
-gh release edit v<version> \
-  --repo agegr/pi-web \
-  --notes-file "$NOTES"
-```
-
-You can avoid a temporary file by passing notes through stdin:
-
-```bash
-gh release edit v<version> --repo agegr/pi-web --notes-file - <<'EOF'
-## 中文
-
-...
-
-## English
-
-...
-EOF
-```
-
-## 6. Final Verification
-
-```bash
-gh release view v<version> --repo agegr/pi-web
-gh run list --workflow publish.yml --limit 1
-npm view @agegr/pi-web@<version> version --registry https://registry.npmjs.org/
-npm view @agegr/pi-web dist-tags --registry https://registry.npmjs.org/
-git status --short --branch
-git log --oneline --decorate -3
-git ls-remote --tags origin
-```
-
-Check that the image can be pulled without signing in:
-
-```bash
-T=$(curl -s "https://ghcr.io/token?scope=repository:agegr/pi-web:pull" | node -p 'JSON.parse(require("fs").readFileSync(0)).token')
-for tag in <version> <major>.<minor> latest; do
-  printf '%s: ' "$tag"
-  curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $T" \
-    -H 'Accept: application/vnd.oci.image.index.v1+json' \
-    "https://ghcr.io/v2/agegr/pi-web/manifests/$tag"
-done
-```
-
-Check that the desktop download links, which the README and the home page share, resolve:
-
-```bash
-for zip in macos-arm64 macos-x64 windows-x64 windows-arm64; do
-  printf '%s: ' "$zip"
-  curl -s -o /dev/null -w '%{http_code}\n' "https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-$zip.zip"
-done
-```
-
-And that the installed apps find this version:
-
-```bash
-for app in macos-arm64 macos-x64 windows-x64 windows-arm64; do
-  curl -sL "https://github.com/agegr/pi-web/releases/latest/download/Pi-Web-$app.json"
-done
-```
-
-Expected:
-
-- GitHub Release exists and is not a draft unless intentionally published as one.
-- The Release run for `v<version>` succeeded, both its `npm` and `container` jobs.
-- The macOS App run for `v<version>` succeeded, and the release lists `Pi-Web-macos-arm64.zip` and `Pi-Web-macos-x64.zip`.
-- The Windows App run for `v<version>` succeeded, and the release lists `Pi-Web-windows-x64.zip` and `Pi-Web-windows-arm64.zip`.
-- npm exact version resolves and `latest` points at it (allow a few minutes, see step 3).
-- Every image tag answers `200`.
-- Every desktop download link answers `302` (a redirect to the zip), not `404`.
-- Every app's `.json` names `<version>`.
-- The home page (https://agegr.github.io/pi-web/) links “What's new in `v<version>`” above its title.
-- `git ls-remote --tags origin` shows no tag you did not mean to publish.
-- `main` is aligned with `origin/main`.
-- `HEAD` points at the release commit and `v<version>` tag.
-
-## Example Packages
-
-The two web card examples are published to npm from their folders, so a user who installed Pi Web from npm can try them with one `pi install`: `@agegr/pi-ask-user` (`examples/pi-ask-user`) and `@agegr/pi-tic-tac-toe` (`examples/pi-tic-tac-toe`). They are not part of a Pi Web release and have their own versions. Publish one by hand, with npm's 2FA prompt, only when its folder changed since its last version.
-
-```bash
-cd examples/pi-ask-user          # or examples/pi-tic-tac-toe
-npm view @agegr/pi-ask-user version --registry https://registry.npmjs.org/   # the last published version (E404 before the first)
-npm version patch --no-git-tag-version                                         # not for the first publish, which is 0.1.0
-npm pack --dry-run                                                             # the files: extension, TUI, first-run hint, web card, README
-npm publish
-```
-
-Commit the version bump on `main` with the change it publishes. Check it from a scratch agent dir, which leaves your own pi setup alone:
-
-```bash
-PI_CODING_AGENT_DIR=$(mktemp -d) pi install npm:@agegr/pi-ask-user
-```
+Repository **Settings → Actions → General → Disable actions** is the primary switch. Verify with `gh api repos/gugu-py/pi-web/actions/permissions --jq .enabled` (expect `false`). After upstream merges, keep `.github/workflows/` dispatch-only and retain the local scripts in `package.json`. The workflows are references, not release prerequisites. If Actions is ever re-enabled, review them first: manual runs can publish assets, images or Pages.
